@@ -72,7 +72,7 @@ export default async function AnalyticsPage({
           {
             label: "Books with a file",
             value: `${insights.catalog.withFile} of ${insights.catalog.total}`,
-            context: `${insights.catalog.withoutCover} have no cover`,
+            context: `${insights.catalog.total - insights.catalog.withFile} have no file`,
           },
         ]}
       />

@@ -83,7 +83,8 @@ export default async function LandingPage() {
             <Button asChild variant="outline" className="px-4 md:px-6">
               <Link href="/login">Log in</Link>
             </Button>
-            <Button asChild className="px-4 md:px-6">
+            {/* Outline, like Log in: the hero's Open button is the one filled control on the first screen. */}
+            <Button asChild variant="outline" className="px-4 md:px-6">
               <Link href="/register">Register</Link>
             </Button>
           </nav>
@@ -120,9 +121,6 @@ export default async function LandingPage() {
             <h2 id="shelves-heading" className="section-title">
               Shelves
             </h2>
-            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-              Sixteen are on the shelf above.
-            </p>
           </div>
           <div>
             <ul className="border-b border-border">

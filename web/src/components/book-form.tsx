@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/select";
 import { saveBook } from "@/lib/admin-actions";
 import { CATEGORIES, type Book } from "@/lib/types";
 
-type Errors = Partial<Record<"title" | "author" | "category" | "license" | "coverUrl" | "sourceUrl", string>>;
+type Errors = Partial<Record<"title" | "author" | "category" | "license" | "sourceUrl", string>>;
 
 function required(value: string): string | undefined {
   return value.trim() ? undefined : "This field is required.";
@@ -29,7 +29,6 @@ export function BookForm({ book }: { book?: Book }) {
   const [author, setAuthor] = useState(book?.author ?? "");
   const [category, setCategory] = useState(book?.category ?? "");
   const [description, setDescription] = useState(book?.summary ?? "");
-  const [coverUrl, setCoverUrl] = useState(book?.coverUrl ?? "");
   const [source, setSource] = useState(book?.sourceName ?? "");
   const [license, setLicense] = useState(book?.license ?? "");
   const [sourceUrl, setSourceUrl] = useState(book?.sourceUrl ?? "");
@@ -45,7 +44,6 @@ export function BookForm({ book }: { book?: Book }) {
       author: required(author),
       category: required(category),
       license: required(license),
-      coverUrl: urlError(coverUrl),
       sourceUrl: urlError(sourceUrl),
     };
     setErrors(next);
@@ -62,7 +60,8 @@ export function BookForm({ book }: { book?: Book }) {
         sourceName: source,
         sourceUrl,
         summary: description,
-        coverUrl,
+        // Covers are generated from the title. Keep whatever an older record already holds.
+        coverUrl: book?.coverUrl ?? "",
       });
       if (!result.ok) {
         setFormError(result.error);
@@ -134,14 +133,6 @@ export function BookForm({ book }: { book?: Book }) {
           className="min-h-32 rounded-xl border border-border bg-card px-3 py-3 text-base leading-6"
         />
       </label>
-      <Field
-        label="Cover URL"
-        name="coverUrl"
-        value={coverUrl}
-        onChange={setCoverUrl}
-        onBlur={(event) => setError("coverUrl", urlError(event.currentTarget.value))}
-        error={errors.coverUrl}
-      />
       <Field label="Source" name="source" value={source} onChange={setSource} />
       <Field
         label="License"

@@ -116,7 +116,6 @@ export async function adminStats(session: Session, days = 30) {
       date: row.at,
     })),
     downloadsPerDay: lastDays(span).map((point) => ({ ...point, count: perDay.get(point.date) ?? 0 })),
-    missingCovers: catalog.filter((book) => !book.coverUrl).length,
     missingLicenses: catalog.filter((book) => book.license.trim() === "").length,
     latestUsers: latest.map((user) => ({
       id: user.id,

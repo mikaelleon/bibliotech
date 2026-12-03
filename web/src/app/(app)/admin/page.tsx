@@ -16,7 +16,7 @@ export default async function AdminPage() {
   const session = await getSession();
   if (!isAdminSession(session)) return null;
   const stats = await adminStats(session);
-  const clear = stats.missingCovers === 0 && stats.missingLicenses === 0;
+  const clear = stats.missingLicenses === 0;
 
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-10 px-4 py-6 md:px-8 md:py-8">
@@ -36,13 +36,6 @@ export default async function AdminPage() {
           <p className="mt-4 text-sm leading-5 text-muted-foreground">Nothing to fix</p>
         ) : (
           <ul className="mt-4 grid gap-2">
-            {stats.missingCovers > 0 ? (
-              <li>
-                <Link href="/admin/books?missing=cover" className="text-sm leading-5 text-brand-text underline">
-                  {attentionLabel(stats.missingCovers, "a cover")}
-                </Link>
-              </li>
-            ) : null}
             {stats.missingLicenses > 0 ? (
               <li>
                 <Link href="/admin/books?missing=license" className="text-sm leading-5 text-brand-text underline">

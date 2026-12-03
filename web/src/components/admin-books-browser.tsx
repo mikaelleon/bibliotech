@@ -41,7 +41,6 @@ export function AdminBooksBrowser({
   }
 
   const matches = filterBooks(books, currentQuery, currentCategory || undefined).filter((book) => {
-    if (missing === "cover") return !book.coverUrl;
     if (missing === "license") return book.license.trim() === "";
     return true;
   });

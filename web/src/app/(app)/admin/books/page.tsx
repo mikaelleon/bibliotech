@@ -21,7 +21,7 @@ export default async function AdminBooksPage({
   const params = await searchParams;
   const query = (params.q ?? "").trim();
   const category = CATEGORIES.includes(params.category as Category) ? params.category : undefined;
-  const missing = params.missing === "cover" || params.missing === "license" ? params.missing : undefined;
+  const missing = params.missing === "license" ? params.missing : undefined;
   const requested = Number(params.page ?? "1");
   const page = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 1;
 
@@ -30,11 +30,7 @@ export default async function AdminBooksPage({
       <PageHeader
         title="Books"
         lede={
-          missing === "cover"
-            ? "Books missing a cover."
-            : missing === "license"
-              ? "Books missing a license."
-              : undefined
+          missing === "license" ? "Books missing a license." : undefined
         }
         action={
           <Button asChild>
