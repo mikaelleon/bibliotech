@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
 import { setFavorite, setInLibrary } from "@/lib/records";
-import { clearSession, getSession, setGuestSession, setSessionLength } from "@/lib/session";
+import { clearRecovery, clearSession, getSession, hasRecovery, setGuestSession, setSessionLength } from "@/lib/session";
 import { emailPattern, landingFor, PASSWORD_MAX, passwordProblem, safeNext } from "@/lib/auth-rules";
 import { blockedFor, clear, clientIp, hit, limits, waitMessage } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/app-origin";
@@ -132,8 +132,22 @@ export async function resetPasswordAction(
   if (problem) return problem;
   if (password !== confirm) return "Those passwords don't match.";
   const session = await getSession();
-  if (session.kind !== "user") return "This reset link has expired. Request a new one.";
-  return changePassword(password);
+  if (session.kind !== "user" || !(await hasRecovery())) return "This reset link has expired. Request a new one.";
+
+  const ipKey = `reset:submit:${session.id}`;
+  const wait = blockedFor(ipKey, limits.resetSubmit);
+  if (wait) return waitMessage(wait);
+  hit(ipKey, limits.resetSubmit);
+
+  const message = await changePassword(password);
+  if (message) return message;
+
+  // Password changed: end every session, this one included, so the user logs in fresh.
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "global" });
+  await clearRecovery();
+  await clearSession();
+  return null;
 }
 
 async function changePassword(password: string): Promise<string | null> {

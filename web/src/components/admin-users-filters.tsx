@@ -18,7 +18,7 @@ export function AdminUsersFilters({
   return (
     <form
       action="/admin/users"
-      className="grid gap-4 md:grid-cols-3 md:items-end"
+      className="grid grid-cols-2 gap-4 md:grid-cols-3 md:items-end"
       onSubmit={(event) => {
         if (!onApply) return;
         event.preventDefault();
@@ -30,7 +30,9 @@ export function AdminUsersFilters({
         });
       }}
     >
-      <Field label="Search by name or email" name="q" defaultValue={query} />
+      <div className="col-span-2 md:col-span-1">
+        <Field label="Search by name or email" name="q" defaultValue={query} />
+      </div>
       <label className="grid text-sm font-medium leading-5">
         <span className="mb-1">Role</span>
         <Select name="role" defaultValue={role ?? ""} onChange={(event) => event.currentTarget.form?.requestSubmit()}>

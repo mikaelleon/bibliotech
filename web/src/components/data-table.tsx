@@ -111,19 +111,24 @@ export function DataTable<T extends { id: string }>({
           <li className="px-4 py-8 text-sm leading-5 text-muted-foreground">{empty}</li>
         ) : null}
         {rows.map((row) => (
-          <li key={row.id} className="py-2">
+          <li key={row.id} className="relative py-2">
             <div className="flex items-start gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
+              {/* With a row link, the title link stretches over the row, so the whole row is the tap target. */}
+              <div className={cn("min-w-0 flex-1", hrefFor && "[&_a]:after:absolute [&_a]:after:inset-0")}>
                 {titleColumn ? <div className="text-sm leading-5">{titleColumn.cell(row)}</div> : null}
                 <p className="text-sm leading-5 text-muted-foreground">
-                  {metaColumns.map((column) => {
-                    const content = column.stack ? column.stack(row) : column.cell(row);
-                    if (content == null || content === false) return null;
-                    return <span key={column.key}>{content} </span>;
-                  })}
+                  {metaColumns
+                    .map((column) => ({ key: column.key, content: column.stack ? column.stack(row) : column.cell(row) }))
+                    .filter((part) => part.content != null && part.content !== false)
+                    .map((part, position) => (
+                      <span key={part.key}>
+                        {position > 0 ? " · " : ""}
+                        {part.content}
+                      </span>
+                    ))}
                 </p>
               </div>
-              {menuColumn ? <div>{menuColumn.cell(row)}</div> : null}
+              {menuColumn ? <div className="relative z-10">{menuColumn.cell(row)}</div> : null}
             </div>
           </li>
         ))}

@@ -50,12 +50,13 @@ export function AdminUsersTable({
         { key: "role", header: "Role", cell: (user) => <RoleBadge role={user.role} /> },
         { key: "tier", header: "Type", cell: (user) => user.tier },
         { key: "status", header: "Status", cell: (user) => user.status },
-        { key: "joined", header: "Joined", cell: (user) => <span className="text-muted-foreground">{user.joined}</span> },
+        { key: "joined", header: "Joined", cell: (user) => <span className="text-muted-foreground">{user.joined}</span>, stack: (user) => `Joined ${user.joined}` },
         {
           key: "downloads",
           header: "Downloads this month",
           cell: (user) =>
             user.role === "admin" ? "Not allowed" : <DownloadMeter used={user.downloadsUsed} limit={user.downloadLimit} />,
+          stack: (user) => (user.role === "admin" ? null : `${Math.min(user.downloadsUsed, user.downloadLimit)} of ${user.downloadLimit} downloads`),
         },
       ]}
     />

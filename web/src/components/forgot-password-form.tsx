@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { requestPasswordResetAction } from "@/lib/actions";
 import { emailPattern } from "@/lib/auth-rules";
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ expired = false }: { expired?: boolean }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -56,6 +56,11 @@ export function ForgotPasswordForm() {
         >
           <Swap index={cooldown > 0 ? 1 : 0} items={["Resend email", `Resend in ${cooldown}s`]} />
         </Button>
+        {error ? (
+          <p className="mt-3 text-sm leading-5 text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
         <p className="sr-only" role="status">{cooldown === 30 ? "Reset link sent." : ""}</p>
         <p className="mt-4 text-sm leading-5">
           <Link href="/login" className="text-brand-text underline">
@@ -72,6 +77,11 @@ export function ForgotPasswordForm() {
     <p className="mt-2 text-base leading-6 text-muted-foreground">
       {"Enter the email on your account. You'll get the same message either way."}
     </p>
+    {expired ? (
+      <p className="mt-3 text-sm leading-5 text-destructive" role="alert">
+        That reset link has expired or was already used. Request a new one.
+      </p>
+    ) : null}
     <form
       className="mt-6 grid gap-4"
       onSubmit={(event) => {

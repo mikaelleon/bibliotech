@@ -1,6 +1,6 @@
 import { ResetPasswordForm } from "@/components/reset-password-form";
 import { Wordmark } from "@/components/wordmark";
-import { getSession } from "@/lib/session";
+import { getSession, hasRecovery } from "@/lib/session";
 
 export const metadata = { title: "Choose a new password", referrer: "no-referrer" as const };
 
@@ -10,7 +10,8 @@ export const metadata = { title: "Choose a new password", referrer: "no-referrer
  */
 export default async function ResetPasswordPage() {
   const session = await getSession();
-  const valid = session.kind === "user";
+  // A plain login is not enough: only a session opened by the reset link may set a password here.
+  const valid = session.kind === "user" && (await hasRecovery());
 
   return (
     <main className="mx-auto max-w-sm px-4 pt-12 pb-16 md:pt-16">

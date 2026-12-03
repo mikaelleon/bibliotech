@@ -84,6 +84,25 @@ export async function setSessionLength(remember: boolean) {
   jar.delete(VISITOR_COOKIE);
 }
 
+const RECOVERY_COOKIE = "elib_recovery";
+const RECOVERY_SECONDS = 15 * 60;
+
+/** Set by /auth/callback after a reset link signs the user in. Only this session may set a new password without the old one. */
+export async function markRecovery() {
+  const jar = await cookies();
+  jar.set(RECOVERY_COOKIE, "1", { ...baseCookie, maxAge: RECOVERY_SECONDS });
+}
+
+export async function hasRecovery(): Promise<boolean> {
+  const jar = await cookies();
+  return jar.get(RECOVERY_COOKIE)?.value === "1";
+}
+
+export async function clearRecovery() {
+  const jar = await cookies();
+  jar.delete(RECOVERY_COOKIE);
+}
+
 export async function clearSession() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });

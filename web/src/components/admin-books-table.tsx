@@ -37,7 +37,7 @@ export function AdminBooksTable({ books, empty = "No books yet" }: { books: Book
       header: "Title",
       cell: (book) => (
         <span className="block">
-          <Link href={`/admin/books/${book.id}/edit`} className="block text-sm leading-5 font-medium text-foreground no-underline">
+          <Link href={`/admin/books/${book.id}/edit`} className="line-clamp-2 text-sm leading-5 font-medium text-foreground no-underline">
             {book.title}
           </Link>
           <span className="block text-sm leading-5 text-muted-foreground">{book.author}</span>
@@ -58,11 +58,8 @@ export function AdminBooksTable({ books, empty = "No books yet" }: { books: Book
           <span className="text-muted-foreground"> · {book.license}</span>
         </span>
       ),
-    },
-    {
-      key: "added",
-      header: "Added",
-      cell: () => <span className="text-muted-foreground">Not recorded</span>,
+      // On a phone the source is the same for most books, so the row keeps only the license.
+      stack: (book) => book.license,
     },
     {
       key: "menu",
