@@ -1,5 +1,7 @@
 import JSZip from "jszip";
 
+import { sanitizeChapterHtml } from "@/lib/epub-sanitize";
+
 export type EpubChapter = {
   id: string;
   title: string;
@@ -85,7 +87,7 @@ export async function readEpub(data: ArrayBuffer): Promise<EpubChapter[]> {
     chapters.push({
       id,
       title: titles.get(href) || heading || `Chapter ${chapters.length + 1}`,
-      html: html.replace(/<script[\s\S]*?<\/script>/gi, ""),
+      html: sanitizeChapterHtml(html),
       text: strip(html),
     });
   }
