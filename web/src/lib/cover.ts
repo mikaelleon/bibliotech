@@ -1,46 +1,86 @@
 /**
- * Generated book covers: flat color blocks and one bold symbol that fits the book's title.
- * No imported art. The look is a cloth-bound classics series: a solid ground cut into tonal
- * facets, a near-black silhouette with a cream paper-cut outline, and the title in the open top.
+ * Generated book covers, laid out like a trade paperback series: a white cover with one accent
+ * color per book, a color block in the top-left corner, a white band for the title and author,
+ * and a large color panel below with a white line drawing and a small figure for scale.
+ * No imported art. The drawing is a symbol chosen from the book's title (see symbolFor).
+ *
+ * Grid on the 100 x 150 canvas: left column 25 wide (white strip with a vertical series line),
+ * corner block 25 x 54, title band 75 x 54, panel 75 x 96.
  *
  * Composition rules every cover follows:
- * - One symbol, one idea. It sits in the lower two thirds so the title keeps clear ground above it.
- * - The symbol hangs on a third line or bleeds off an edge, never dead center and small.
- * - Three tones of one color for the ground, one dark ink for the symbol, one cream for its outline.
- * - A seeded flip and layout pick make covers that share a symbol still look different.
+ * - One accent color carries the corner block, the panel, the title and the series line.
+ * - One drawing, hung on a third of the panel or bleeding off its right and bottom edge.
+ * - The drawing is outline over a barely darker fill, so it reads as line art, not a silhouette.
+ * - A small figure stands on the ground band, which gives the scale a reader can feel.
  */
-import { SYMBOLS, placePath, type SymbolName } from "./cover-symbols";
+import { PERSONS, SYMBOLS, placePath, type SymbolName } from "./cover-symbols";
 
 /** Art is drawn on a 100 x 150 canvas (2:3, the cover ratio). */
 export const COVER_VIEWBOX = "0 0 100 150";
 
 export type CoverShape = { d: string; fill: string; stroke?: string; strokeWidth?: number };
 export type CoverScene = {
+  /** Cover paper color. */
   background: string;
-  /** Text color that reads on the background. */
-  ink: string;
+  /** Accent used for the title and the series line; dark enough to read on paper. */
+  titleColor: string;
+  /** Neutral for the author. */
+  authorColor: string;
   shapes: CoverShape[];
 };
 
 export type CoverBook = { id: string; title: string; category?: string };
 
-const CREAM = "#EADBBE";
-const NIGHT = "#15110F";
+const PAPER = "#FFFFFF";
+const NIGHT = "#1B1F2B";
 
-/** Grounds, taken from the series look: teal, forest, plum, tan, orange, red, navy, rust, olive, rose. */
-const GROUNDS = [
-  "#2A9CA3",
-  "#2E5B4C",
-  "#6B3F7B",
-  "#B89B76",
-  "#E28B2D",
-  "#D8452F",
-  "#2D4A70",
-  "#A8523C",
-  "#7E8D4B",
-  "#C9788A",
-  "#3F6F8F",
-  "#8A6A9C",
+/**
+ * Accents: the eight original swatches first, then more deep and mid tones, then brights. The list
+ * can grow: a book's accent is its id hash modulo the length, so adding colors reshuffles covers once
+ * and then stays stable. Deep accents get a light figure, see figureColor.
+ */
+const ACCENTS = [
+  // Original deep swatches.
+  "#8C3B3F",
+  "#2F4A43",
+  "#1F3A57",
+  "#A24A34",
+  "#56704F",
+  "#3A2430",
+  "#6B5B7A",
+  "#7A6A4F",
+  // More deep and mid tones.
+  "#1F5F66",
+  "#7A2E3B",
+  "#2B2F5B",
+  "#5B3A6E",
+  "#3C5A3A",
+  "#9C5A2B",
+  "#29506B",
+  "#6E3B2A",
+  "#4A5D23",
+  "#A3405E",
+  "#35505E",
+  "#8A5A83",
+  "#C0562F",
+  "#B07A1F",
+  "#24405C",
+  "#5E2F45",
+  // Brights: the earlier series colors plus a few more, so a shelf of any size has both deep and bright covers.
+  "#3E9E9B",
+  "#D0607C",
+  "#E4573D",
+  "#2552A8",
+  "#F3B53F",
+  "#6FBBE6",
+  "#9AA441",
+  "#7C5CB8",
+  "#F29878",
+  "#4F9A5B",
+  "#8E3F6A",
+  "#2E8BC0",
+  "#C94C8A",
+  "#E8832F",
 ];
 
 function hashId(id: string): number {
@@ -84,40 +124,55 @@ function luminance(hex: string): number {
   return 0.2126 * lin(channel(hex, 0)) + 0.7152 * lin(channel(hex, 1)) + 0.0722 * lin(channel(hex, 2));
 }
 
-function groundFor(id: string): string {
-  return GROUNDS[hashId(id) % GROUNDS.length];
+/** Figures are dark on bright panels and cream on deep ones, so they always stand out. */
+function figureColor(accent: string, index: number): string {
+  if (luminance(accent) < 0.2) return mix(accent, "#F3E9D6", index === 0 ? 0.92 : 0.6);
+  return mix(accent, NIGHT, index === 0 ? 0.78 : 0.5);
 }
 
-const PAPER = "#F6EEDF";
+function accentFor(id: string): string {
+  return ACCENTS[hashId(id) % ACCENTS.length];
+}
 
 function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Whichever of dark or light text reads better on the ground. */
+/** Darken a color toward night until it reads on the given background. */
+function readableOn(color: string, background: string, ratio = 4.5): string {
+  let result = color;
+  for (let step = 1; step <= 20 && contrast(result, background) < ratio; step += 1) {
+    result = mix(color, NIGHT, step * 0.05);
+  }
+  return result;
+}
+
+/** Whichever of dark or light text reads better on a color. */
 function inkOn(ground: string): string {
-  return contrast(ground, NIGHT) >= contrast(ground, PAPER) ? NIGHT : PAPER;
+  return contrast(ground, NIGHT) >= contrast(ground, "#FFFFFF") ? NIGHT : "#FFFFFF";
 }
 
 /**
- * Title size as a percent of the cover width. Short titles get to be big; long ones shrink so
- * the title, rule and author stay inside the open top of the cover, above the symbol.
+ * Title size as a percent of the cover width. The title band is 75 wide with padding, so short
+ * titles get to be big and long ones shrink, and four lines always fit above the panel.
  */
 export function titleSize(title: string): number {
   const length = title.length;
-  if (length <= 12) return 14;
-  if (length <= 24) return 12;
-  if (length <= 36) return 10.5;
-  if (length <= 52) return 9;
-  return 8;
+  if (length <= 8) return 11.5;
+  if (length <= 14) return 10;
+  if (length <= 24) return 9;
+  if (length <= 36) return 7.8;
+  if (length <= 52) return 6.8;
+  return 6;
 }
 
 /** Flat colors for places that show only a swatch (shelf spines). */
 export function coverColors(id: string): { background: string; color: string } {
-  const ground = groundFor(id);
-  return { background: ground, color: inkOn(ground) };
+  const accent = accentFor(id);
+  return { background: accent, color: inkOn(accent) };
 }
+
 
 /**
  * Exact books first (a title-and-slug match beats a keyword), then keywords in the title,
@@ -345,43 +400,60 @@ export function symbolFor(book: CoverBook): SymbolName {
   return pool[hashId(book.id) % pool.length];
 }
 
-/** The cover scene for a book. The id picks the ground, facets and layout; the title picks the symbol. */
+/** The cover scene for a book. The id picks the accent and layout; the title picks the symbol. */
 export function coverArt(book: CoverBook): CoverScene {
   const hash = hashId(book.id);
   const next = seeded(hash ^ 0x9e3779b9);
-  const ground = groundFor(book.id);
+  const accent = accentFor(book.id);
+  const night = (t: number) => mix(accent, NIGHT, t);
+  const light = (t: number) => mix(accent, "#FFFFFF", t);
   const flip = next() < 0.5;
-  const fx = (x: number) => (flip ? 100 - x : x);
   const shapes: CoverShape[] = [];
+  const box = (x: number, y: number, w: number, h: number) => `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
 
-  // Tonal facets: three angular blocks of the ground color, darker toward the foot.
-  const y1 = 62 + next() * 22;
-  const y2 = 60 + next() * 22;
-  shapes.push({ d: `M${fx(0)} ${y1.toFixed(1)}L${fx(100)} ${y2.toFixed(1)}L${fx(100)} 150L${fx(0)} 150Z`, fill: mix(ground, NIGHT, 0.14) });
-  const a = 28 + next() * 30;
-  const b = 92 + next() * 24;
-  shapes.push({ d: `M${fx(0)} 150L${fx(a)} 150L${fx(0)} ${b.toFixed(1)}Z`, fill: mix(ground, NIGHT, 0.28) });
-  const c = 44 + next() * 30;
-  const e = 104 + next() * 22;
-  shapes.push({ d: `M${fx(100)} ${e.toFixed(1)}L${fx(100)} 150L${fx(c)} 150Z`, fill: mix(ground, "#FFFFFF", 0.12) });
+  // Panel and its tonal facets.
+  shapes.push({ d: box(25, 54, 75, 96), fill: accent });
+  const y1 = 92 + next() * 22;
+  const y2 = 78 + next() * 24;
+  shapes.push({ d: `M25 ${y1.toFixed(1)}L100 ${y2.toFixed(1)}L100 150L25 150Z`, fill: night(0.1) });
+  const lx = 48 + next() * 30;
+  shapes.push({ d: `M${lx.toFixed(1)} 54H100V${(70 + next() * 24).toFixed(1)}Z`, fill: light(0.1) });
 
-  // Layout: a large symbol on a third, a bigger one bleeding off an edge, or one centered low.
+  // The drawing: large, on a third of the panel or bleeding off its right and bottom edge.
   const layout = Math.floor(next() * 3);
-  const third = next() < 0.5 ? 100 / 3 : 200 / 3;
   const place =
     layout === 0
-      ? { cx: third, cy: 98 + next() * 6, size: 56 + next() * 8 }
+      ? { cx: flip ? 50 : 75, cy: 96 + next() * 6, size: 56 + next() * 8 }
       : layout === 1
-        ? { cx: flip ? 24 : 76, cy: 112 + next() * 8, size: 84 + next() * 10 }
-        : { cx: 50, cy: 100, size: 64 + next() * 8 };
-  const rot = layout === 1 ? (next() - 0.5) * 16 : 0;
-
-  // One path per symbol, so shapes drawn inside others cut holes under the even-odd fill.
-  const d = SYMBOLS[symbolFor(book)]()
-    .map((part) => placePath(part, { ...place, flip, rot }))
+        ? { cx: 84, cy: 108 + next() * 6, size: 92 + next() * 8 }
+        : { cx: 62, cy: 98 + next() * 4, size: 66 + next() * 6 };
+  const rot = layout === 1 ? (next() - 0.5) * 12 : 0;
+  const drawing = SYMBOLS[symbolFor(book)]()
+    .map((part) => placePath(part, { ...place, flip: layout === 0 ? flip : false, rot }))
     .join("");
-  shapes.push({ d, fill: CREAM, stroke: CREAM, strokeWidth: 2.4 });
-  shapes.push({ d, fill: mix(ground, NIGHT, 0.82) });
+  shapes.push({ d: drawing, fill: night(0.14), stroke: "#FFFFFF", strokeWidth: 1.1 });
 
-  return { background: ground, ink: inkOn(ground), shapes };
+  // Ground band and a figure or two for scale.
+  shapes.push({ d: box(25, 137, 75, 13), fill: light(0.42) });
+  const people = 1 + (next() < 0.35 ? 1 : 0);
+  for (let i = 0; i < people; i += 1) {
+    const size = 24 - i * 4;
+    const x = i === 0 ? 40 + next() * 40 : 40 + next() * 40;
+    const person = PERSONS[Math.floor(next() * PERSONS.length)];
+    shapes.push({
+      d: placePath(person, { cx: x, cy: 138 - size * 0.46, size, flip: next() < 0.5, rot: 0 }),
+      fill: figureColor(accent, i),
+    });
+  }
+
+  // White overlays hide any drawing that spills past the panel, then the corner block sits on top.
+  shapes.push({ d: box(25, 0, 75, 54), fill: PAPER });
+  shapes.push({ d: box(0, 54, 25, 96), fill: PAPER });
+  shapes.push({ d: box(0, 0, 25, 54), fill: accent });
+  shapes.push({
+    d: SYMBOLS[symbolFor(book)]().map((part) => placePath(part, { cx: 12.5, cy: 27, size: 30, flip: false, rot: 0 })).join(""),
+    fill: "#FFFFFF",
+  });
+
+  return { background: PAPER, titleColor: readableOn(accent, PAPER), authorColor: NIGHT, shapes };
 }

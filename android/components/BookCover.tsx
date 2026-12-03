@@ -35,17 +35,7 @@ export function BookCover({ book, decorative = false }: BookCoverProps) {
       {width === 0 ? (
         <Skeleton style={styles.pending} />
       ) : (
-        <View
-          style={[
-            styles.cover,
-            {
-              backgroundColor: scene.background,
-              paddingTop: width * 0.11,
-              paddingHorizontal: width * 0.09,
-              paddingBottom: width * 0.09,
-            },
-          ]}
-        >
+        <View style={[styles.cover, { backgroundColor: scene.background }]}>
           <Svg
             pointerEvents="none"
             style={StyleSheet.absoluteFill}
@@ -64,46 +54,76 @@ export function BookCover({ book, decorative = false }: BookCoverProps) {
               />
             ))}
           </Svg>
-          <View style={{ alignItems: "center", gap: width * 0.04 }}>
+          {/* Title band: the top 36% of the right column, text on its bottom edge. */}
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: width * 0.25,
+              width: width * 0.75,
+              height: width * 1.5 * 0.36,
+              justifyContent: "flex-end",
+              gap: width * 0.03,
+              paddingLeft: width * 0.08,
+              paddingRight: width * 0.07,
+              paddingBottom: width * 0.06,
+            }}
+          >
             <Text
               numberOfLines={4}
               style={{
-                color: scene.ink,
-                fontFamily: font.serif,
+                color: scene.titleColor,
+                fontFamily: font.title,
                 fontSize: width * (titleSize(title) / 100),
-                lineHeight: width * (titleSize(title) / 100) * 1.1,
-                textAlign: "center",
+                lineHeight: width * (titleSize(title) / 100) * 1.14,
+                letterSpacing: -width * (titleSize(title) / 100) * 0.01,
               }}
             >
               {title}
             </Text>
-            {width >= 130 ? (
-              <>
-              <View
-                style={{
-                  width: width * 0.12,
-                  height: Math.max(1, width * 0.008),
-                  backgroundColor: scene.ink,
-                  opacity: 0.55,
-                }}
-              />
+            {width >= 150 ? (
               <Text
                 numberOfLines={2}
                 style={{
-                  color: scene.ink,
-                  fontFamily: font.sans,
-                  fontSize: width * 0.056,
-                  lineHeight: width * 0.056 * 1.35,
-                  letterSpacing: width * 0.056 * 0.12,
-                  textTransform: "uppercase",
-                  textAlign: "center",
+                  color: scene.authorColor,
+                  fontFamily: font.title,
+                  fontSize: width * 0.044,
+                  lineHeight: width * 0.044 * 1.3,
                 }}
               >
                 {book.author}
               </Text>
-              </>
             ) : null}
           </View>
+          {/* Series line down the white strip, reading top to bottom. */}
+          {width >= 150 ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: width * 1.5 * 0.41 + width * 0.2 - width * 0.02,
+                left: width * 0.125 - width * 0.2,
+                width: width * 0.4,
+                height: width * 0.04,
+                alignItems: "flex-start",
+                justifyContent: "center",
+                transform: [{ rotate: "90deg" }],
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: scene.titleColor,
+                  fontFamily: font.sans,
+                  fontSize: width * 0.029,
+                  letterSpacing: width * 0.029 * 0.32,
+                  textTransform: "uppercase",
+                }}
+              >
+                Bibliotech · {book.category}
+              </Text>
+            </View>
+          ) : null}
         </View>
       )}
     </View>
@@ -122,7 +142,6 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 2 / 3,
     borderRadius: radius.cover,
-    justifyContent: "flex-start",
     overflow: "hidden",
     shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 4 },

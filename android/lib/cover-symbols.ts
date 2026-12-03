@@ -407,3 +407,13 @@ export const SYMBOLS = {
   lightning: () => ["M60 4L22 54H46L38 96L80 40H54Z"],
   pawn: () => [circ(50, 24, 14), "M38 40H62L66 62H34Z", rect(28, 66, 44, 8), rect(22, 78, 56, 12)],
 } satisfies Record<string, () => string[]>;
+
+/** Small standing figures, drawn in the same 100 box. They are about 90 units tall, feet on y = 96. */
+export const PERSONS: string[] = [
+  // Coat and trousers.
+  "M50 4A9 9 0 1 1 50 22A9 9 0 1 1 50 4ZM38 26H62L66 62H58V96H52V66H48V96H42V62H34Z",
+  // Skirt.
+  "M50 4A9 9 0 1 1 50 22A9 9 0 1 1 50 4ZM44 26H56L70 70H30ZM44 70H48V96H44ZM52 70H56V96H52Z",
+  // Walking, bag in hand.
+  "M52 4A9 9 0 1 1 52 22A9 9 0 1 1 52 4ZM40 26H64L66 60H60L66 96H58L52 66L44 96H36L44 60H38ZM68 50H80V66H68Z",
+];

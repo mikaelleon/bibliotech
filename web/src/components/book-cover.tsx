@@ -27,7 +27,7 @@ export function BookCover({
       aria-hidden={decorative || undefined}
       className={cn("cv", className)}
       data-cover={transitionName}
-      style={{ background: scene.background, color: scene.ink }}
+      style={{ background: scene.background }}
     >
       <svg className="cv-art" viewBox={COVER_VIEWBOX} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
         {scene.shapes.map((shape, index) => (
@@ -43,10 +43,12 @@ export function BookCover({
         ))}
       </svg>
       <div className="cv-text">
-        <span className="ct" style={{ fontSize: `${titleSize(title)}cqw` }}>{title}</span>
-        <span className="cv-rule" aria-hidden="true" />
-        <span className="ca">{book.author}</span>
+        <span className="ct" style={{ fontSize: `${titleSize(title)}cqw`, color: scene.titleColor }}>{title}</span>
+        <span className="ca" style={{ color: scene.authorColor }}>{book.author}</span>
       </div>
+      <span className="cv-series" aria-hidden="true" style={{ color: scene.titleColor }}>
+        Bibliotech · {book.category}
+      </span>
     </div>
   );
 }

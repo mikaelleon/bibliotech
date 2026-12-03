@@ -157,7 +157,9 @@ p {
   display: none;
 }
 
-/* Typographic cover. Sizes are a percent of the cover width. */
+/* Typographic cover. Sizes are a percent of the cover width. The layout is a grid on the 2:3 cover:
+   a 25% left column (corner block, then a white strip with a vertical series line) and a 75% column
+   (title band over the art panel). The corner block and panel are drawn in the SVG. */
 .cv {
   aspect-ratio: 2 / 3;
   width: 100%;
@@ -168,7 +170,6 @@ p {
   position: relative;
 }
 
-/* Vector art sits under the text. */
 .cv .cv-art {
   position: absolute;
   inset: 0;
@@ -177,23 +178,26 @@ p {
   pointer-events: none;
 }
 
-/* Title, rule and author read as one centered block in the open top of the cover. */
+/* Title band: the top 36% of the right column, text sitting on its bottom edge. */
 .cv .cv-text {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 25%;
+  width: 75%;
+  height: 36%;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4cqw;
-  /* Padding lives here, not on .cv: cqw on the container itself would resolve against the viewport. */
-  padding: 11cqw 9cqw 0;
-  text-align: center;
+  justify-content: flex-end;
+  gap: 3cqw;
+  padding: 0 7cqw 6cqw 8cqw;
 }
 
 .cv .ct {
-  font-family: var(--font-newsreader), Georgia, serif;
-  font-weight: 400;
-  line-height: 1.1;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: break-word;
   hyphens: auto;
@@ -203,30 +207,38 @@ p {
   overflow: hidden;
 }
 
-.cv .cv-rule {
-  width: 12cqw;
-  height: 0.8cqw;
-  background: currentColor;
-  opacity: 0.55;
-}
-
 .cv .ca {
   font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 5.6cqw;
-  font-weight: 500;
-  line-height: 1.35;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-wrap: balance;
+  font-size: 4.4cqw;
+  font-weight: 600;
+  line-height: 1.3;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
 
+/* Series line down the white strip, reading top to bottom. */
+.cv .cv-series {
+  position: absolute;
+  top: 41%;
+  left: 12.5%;
+  transform: translateX(-50%);
+  z-index: 1;
+  max-height: 52%;
+  overflow: hidden;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 2.9cqw;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+
 /* Too small for a readable author line; the card caption already names the author. */
-@container (max-width: 130px) {
-  .cv .cv-rule,
+@container (max-width: 150px) {
+  .cv .cv-series,
   .cv .ca {
     display: none;
   }
