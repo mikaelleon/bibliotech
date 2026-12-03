@@ -34,7 +34,7 @@ const LEGIT = [
 
 describe("normalizeModelId", () => {
   it("adds the gemini prefix when the id starts with a version number", () => {
-    assert.equal(normalizeModelId("3.5-flash-lite"), "gemini-3.8-flash");
+    assert.equal(normalizeModelId("3.5-flash-lite"), "gemini-3.5-flash-lite");
     assert.equal(normalizeModelId("models/gemini-3.1-flash-lite"), "gemini-3.1-flash-lite");
     assert.equal(normalizeModelId("  gemini-2.5-flash-lite  "), "gemini-2.5-flash-lite");
     assert.equal(normalizeModelId(""), "");

@@ -1,5 +1,7 @@
 # Phase 2 Implementation Prompt: Supabase, Verified Accounts, Offline Downloads, Reader, Listen, Catalog
 
+> **Historical brief.** A prompt given to the coding agent during development. It describes intent at the time and may not match the code. Current behavior is in the pages listed in [README.md](../README.md).
+
 > Paste this whole file into your coding agent at the repo root. Read `docs/phase2-preflight.md` first: it holds the verified Supabase setup steps, source rules and library facts this prompt relies on.
 > Items marked **[CONFIRM]** depend on the official Week 8 brief or an instructor answer. Items marked **[SPIKE]** are unverified library behavior that must be tested before building on it. Record both in `docs/phase2-notes.md` instead of guessing silently.
 

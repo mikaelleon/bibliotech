@@ -1,5 +1,7 @@
 # Prompt: motion, micro-interactions, and empty states
 
+> **Historical brief.** A prompt given to the coding agent during development. It describes intent at the time and may not match the code. Current behavior is in the pages listed in [README.md](../README.md).
+
 Use this file as the instruction prompt for an agent (or a person) implementing motion and empty states in Bibliotech. Work in `web/` first, then `android/`. Read the whole file before editing.
 
 ## 1. Goal

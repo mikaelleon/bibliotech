@@ -1,6 +1,6 @@
 # Admin audit
 
-The access model changed after this audit. Administrators now use a separate shell (Dashboard, Analytics, Books, Users), reader routes redirect to `/admin`, and Android shows a notice instead of the reader app. The notes below describe the earlier pass, when Admin was a fifth rail item.
+> **Historical.** This audit was written on 7 November 2026 against the stub-era app (local JSON accounts, no database). Its findings, "Phase 2" stubs, and "not applied" SQL no longer describe the code. For the current admin site read [admin.md](admin.md). Kept for the record of how the access model changed.
 
 
 

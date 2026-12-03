@@ -1,29 +1,83 @@
-# Testing notes
+# Testing
 
-Checked on 7 November 2026. There is no Supabase project in this repo, so the SQL functions were not executed against Postgres. The app repeats the same checks in the Next.js server. Results below are for that server, plus a production build of `/dev/states`.
+What is tested, how to run it, and what is not covered. Last run: 4 December 2026.
 
-## Admin functions
+| Suite | Where | Tests | Runs in CI |
+|---|---|---|---|
+| Web unit tests | `web/src/lib/` | 74 committed | No |
+| SQL security tests | `supabase/tests/` | 41 | No |
+| Importer unit tests | `scripts/import-books/lib.test.mjs` | 9 | No |
+| Lint | `web` and `android` | | Yes |
+| Production build | `web` | | Yes |
+| Type check | `web` (part of `next build`) and `android` (`npx tsc --noEmit`) | | Web only |
 
-`admin_stats()` and `admin_list_users()` start in `supabase/migrations/002_admin_and_library.sql`. `003_admin_support.sql` replaces them and adds `admin_list_downloads()`. Each raises `not allowed` unless `is_admin()` is true. Execute is revoked from `anon` and `public` and granted to `authenticated`.
+**CI does not run any test suite.** `.github/workflows/ci.yml` runs lint and the web build, and lint for Android. Adding the three test commands below to it is the cheapest way to raise the testing item on the project checklist.
 
-These statements were not executed against Postgres. There is no database in this repo, so a guest or a registered user cannot be shown a live RPC rejection. The same refusal is what the Next.js server does.
+## Run everything
 
-In `web/src/lib/admin.ts`, `assertAdmin` throws `not allowed` before `adminStats`, `adminListUsers`, or `adminListDownloads` read anything. A guest and a registered user therefore cannot receive those results. Confirmed in the browser: both see the 403 panel on `/admin`, `/admin/books`, `/admin/users`, and `/admin/analytics`, and the operator navigation is absent. An administrator who opens a reader route is redirected to `/admin`. `/admin/downloads` redirects to `/admin/analytics`. A visitor with no cookie is redirected to `/login` by `proxy.ts` before the page renders.
+Node 22 (the version CI uses) runs TypeScript test files directly with type stripping.
 
-## No flash of admin data
+```bash
+# Web: featured ranking, assistant, EPUB sanitizer
+cd web
+node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/epub-sanitize.test.ts
 
-The admin layout returns the 403 panel and does not render `children` until the session role is `admin`. Each page also returns `null` before it calls an admin helper. The role comes from `users.json` on each request, not from the cookie payload.
+# SQL: every migration in an in-memory Postgres (PGlite), no Docker or Supabase project
+cd supabase/tests
+npm install
+npm test
 
-## Role changes
+# Importer helpers
+cd scripts/import-books
+npm install
+npm test
+```
 
-`updateDisplayName` and `updatePassword` in `web/src/lib/users.ts` write the name or the password only. They never assign `role`. The migration also revokes `UPDATE` on `profiles.role` and adds a restrictive policy so a user cannot change their own role. That policy is not applied, because there is no database.
+## Web unit tests
 
-## Other people's rows
+The count is for committed tests, all passing. The working tree also holds a new `assistant/tools.test.ts` (9 tests) for the uncommitted assistant tool mode. On 4 December 2026 one of them, "passes filters through and refuses an empty search", fails. It belongs to that unfinished change and is not part of the committed total.
 
-`web/src/lib/records.ts` reads and writes favorites and library rows only for the email on the session. There is no query that returns another user's favorites, library items, or downloads. The downloads list is empty for everyone, including admins. Row security for a real database is in the migration and was not executed.
+| File | Covers |
+|---|---|
+| `featured.test.ts` | `rankFeatured`: only known literature in recognition order when nothing has been used, downloads, favorites, and library adds raising a book and letting a used book join, and keeping one edition when two titles name the same work |
+| `assistant/assistant.test.ts` | `normalizeModelId`, the local filter (injection phrases, code, links, length) and a list of real book questions that must pass, `clampHistory`, `RefusalStripper`, `catalogBlock` (marker and tag stripping), `selectRelevant`, `TailStripper` including split markers and a cut-off block, `parseActions` (unknown slugs, no-ops, the three-action cap, collection names), `shelfBlock`, chat helpers |
+| `epub-sanitize.test.ts` | A list of attack strings and random combinations of markup fragments stay inert. Real content survives: headings, emphasis, lists, tables, entities, safe links (external ones opened apart from the app), inline raster images. Tags are balanced, only an XHTML chapter's body is rendered, and relative links are dropped |
 
-## Production gallery
+## SQL security tests
 
-`/dev/states` calls `notFound()` when `NODE_ENV` is `production`. The proxy also returns HTTP 404 for `/dev` in production, including for a visitor with no session.
+`supabase/tests/harness.mjs` creates the roles (`anon`, `authenticated`, `service_role`) and minimal `auth` and `storage` stubs, then applies every file in `supabase/migrations/` in order. A migration that fails to apply fails the suite, so this is also the check that the whole history runs from empty.
 
-Checked with `npm run build` and `npx next start -p 3456`. `GET /dev/states` returned **404**.
+`sql-injection.test.mjs`:
+
+- **Admin search treats input as data**: nine payloads (quote breaks, tautologies, `%`, `_`, `\`, a union select, a dollar-quote escape) against `admin_list_users`. Wildcards are escaped. Unknown role and type filters do not fail open.
+- **Admin writes treat input as data**: a tautology slug deletes nothing, payload text is stored literally, `javascript:` and `data:` URLs are rejected.
+- **Privilege boundaries**: a regular user and an anonymous caller cannot call any admin function. Users can edit their own display name, cannot make themselves admin, cannot edit someone else's profile or read other profiles, cannot read or write another user's favorites, cannot forge download rows or call service-only functions, and cannot read the token table. `admin_set_user_role` still works for an admin.
+- **Definer functions**: every `security definer` function in `public` sets an empty `search_path`, and none builds dynamic SQL with `EXECUTE`.
+
+This suite does not exercise quota arithmetic, `request_download`, the assistant reservation order, or chat limits. Those are checked by hand against the hosted project.
+
+## Importer tests
+
+`lib.test.mjs` covers slugs, author name flipping, Gutendex catalog filtering, normalized keys for matching existing rows, category choice, harvest parsing, edition choice against the 5 MB cap, and unique slugs. The importer itself (network and Storage) is checked by running it. Its last report is [catalog-report.md](catalog-report.md).
+
+## Not automated
+
+- **Android.** Only lint. There are no component or screen tests.
+- **Auth flows, quota, and downloads end to end.** Registration, login, verification email, a download, a repeat download, the monthly reset, and a quota refusal are run by hand on web and Android.
+- **Admin flows.** Create, disable, reset, and delete an account, and book writes, are run by hand. The database refusals are covered by the SQL suite.
+- **Assistant against Gemini.** Unit tests cover the pure parts. The live call, the fallback model, streaming on a physical Android device, and the refusal behavior need a key and a manual pass.
+- **Accessibility, performance, and load.**
+
+Manual passes worth repeating before a release:
+
+| Flow | What to check |
+|---|---|
+| Sign up and verify | A new account shows limit 5. After the link, limit 10. A changed email clears verification |
+| Download | A new book uses one slot. A repeat asks first and uses none. The 6th new book on the Guest tier is refused with the reset date |
+| Admin refusal | A reader opening `/admin` sees the 403 panel. An administrator opening `/library` lands on `/admin`. In production `/dev/states` is 404 |
+| Offline | Reload `/browse` in airplane mode. Open a saved book. A progress write made offline is sent on the next open |
+| Assistant | An off-topic question is refused and counted. A rejected question spends nothing. Confirming a card changes the shelf. Verified accounts see the chat in History |
+
+## Production gallery check
+
+`/dev/states` calls `notFound()` when `NODE_ENV` is `production`, and the proxy also returns 404 for `/dev/*`, even for a visitor with no session. Check with `npm run build` then `npx next start -p 3456` and request `/dev/states`.

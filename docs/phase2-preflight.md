@@ -1,5 +1,7 @@
 # Phase 2 preflight: verified sources, Supabase setup, prompt corrections
 
+> **Historical.** Research done on 2026-11-07, before Supabase existed in this repo. The table of "repo reality" is out of date: the project, schema, clients, and migrations now exist. Setup steps that still apply are in the [README](../README.md#setup). Kept for the sources it verified.
+
 Checked 2026-11-07 against the live docs and APIs listed at the end. Read this before running the Phase 2 prompt. Items marked **unverified** could not be confirmed from the source and need a quick spike or a manual check.
 
 ## 1. Repo reality vs the Phase 2 prompt

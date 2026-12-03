@@ -1,47 +1,68 @@
 # Screens
 
-Routes below are the Phase 1 app. An administrator is an operator: the web shell is Dashboard, Analytics, Books, and Users, and reader routes redirect to `/admin`. Android has no admin screens. If an administrator signs in there, the app shows a notice and a Log out button. A guest is a signed-in anonymous session in the local stub (a guest cookie, not a Supabase anonymous user). A registered user has an account. An admin has `role = admin` on the server.
+Every screen, who can open it, where it lives, and the states it handles. Roles are defined in [architecture.md](architecture.md#identity-and-sessions): a **visitor** ("Continue as guest", no account), a **reader** (an account, unverified or verified), and an **admin**.
 
-| Screen | Role | Web | Android | Loading | Empty | Error | Disabled |
-|---|---|---|---|---|---|---|---|
-| Landing | visitor | `/` | none | | | | |
-| Log in | visitor | `/login` | `(auth)/login` | | | wrong password | |
-| Register | visitor | `/register` | `(auth)/register` | | | validation | |
-| Forgot password | visitor | `/forgot-password` | `(auth)/forgot-password` | | | invalid email | |
-| Check your email | visitor | replaces the forgot form | replaces the forgot form | | | | resend waits 30s |
-| Reset password | visitor | `/reset-password` | none (the email opens the web page) | | | expired link | |
-| Browse | guest, user | `/browse` | Browse tab | skeleton | empty category | retry | |
-| Search results | guest, user | `/search` | `/search` | skeleton | no matches | retry | |
-| Book detail | guest, user | `/books/[id]` | `book/[id]` | | missing book | | Download and Save |
-| My Library | user (guest sees Locked) | `/library` | Library tab | | no saved books | | Save stays off |
-| Favorites | user (guest sees Locked) | `/favorites` | Favorites tab | | no favorites | toast on failure | |
-| Profile | user (guest sees Locked) | `/profile` | Profile tab | | | name and password | |
-| 404 | any session | `not-found` | `+not-found` | | | the page itself | |
-| 403 | signed-in non-admin | `/admin/*` | none | | | the page itself | |
-| Dashboard | admin | `/admin` | notice only | skeleton | nothing to review, no downloads | retry | |
-| Analytics | admin | `/admin/analytics` | none | | no downloads | retry | user growth and ratings |
-| Admin books | admin | `/admin/books` | none | skeleton | no matches | retry | Delete |
-| Add book | admin | `/admin/books/new` | none | | | required fields | Save |
-| Edit book | admin | `/admin/books/[id]/edit` | none | | | required fields | Save |
-| Admin users | admin | `/admin/users` | none | | no matches | | create, edit, delete |
-| Create user | admin | `/admin/users/new` | none | | | | Create |
-| User detail | admin | `/admin/users/[id]` | none | | | | save, reset, disable, delete |
-| Account settings | admin | `/admin/account` | none | | | name and password | |
-| Admin notice | admin | none | `admin-notice` | | | | |
-| Download limit | gallery only | dialog on `/dev/states` | not linked | | | | |
-| Offline | any | banner under the top bar | banner under the header | | | retry on a failed page | |
-| State gallery | signed-in, development only | `/dev/states` | none | skeleton sample | empty sample | 403 and 404 samples | |
+## Reader and public
 
-Judgment calls:
+| Screen | Who | Web | Android | States |
+|---|---|---|---|---|
+| Landing | Anyone. Admins are sent to `/admin` | `/` | none | Rotating first lines of real books, search |
+| Log in | Anyone signed out. Signed-in accounts are sent home. Visitors can still open it to upgrade | `/login` | `(auth)/login` | Wrong password (same message for an unknown email), rate-limit wait |
+| Register | As Log in | `/register` | `(auth)/register` | Field validation, disposable email, existing account |
+| Forgot password | As Log in | `/forgot-password` | `(auth)/forgot-password` | Invalid email. "Check your email" replaces the form, resend waits 30 seconds |
+| Reset password | Opened from the email link | `/reset-password` | none (the email opens the web page) | Expired or missing link |
+| Verify email result | Anyone with the link | `/verify-email?status=` | none (opens in the phone's browser) | One message per status ([api.md](api.md#get-apiauthverifytoken)) |
+| Continue as guest | Anyone | `/guest` (redirect) | Continue button on the sign-in screen | |
+| Browse | Visitor, reader | `/browse` | Browse tab | Featured shelf, category filter, skeleton, empty category, retry |
+| Search | Visitor, reader | `/search` | `search` | Suggestions, skeleton, no matches, retry |
+| Book detail | Visitor, reader | `/books/[slug]` | `book/[id]` | Missing book, no file, Download and Save (with quota dialog, repeat confirmation, progress, retry), Read and Remove from device once saved |
+| Read | Reader | `/read/[id]` | `read/[id]` | Contents, type size, themes, percent, Listen. Not on the device: back to the book page |
+| My Library | Reader. Visitors see a locked panel | `/library` | Library tab | Collections, "On this device", empty shelf |
+| Favorites | Reader. Visitors see a locked panel | `/favorites` | Favorites tab | Empty, toast on failure, Undo |
+| Downloads | Reader | `/downloads` | `downloads` | History from `/api/downloads`, "On this device", remove one or all. `/downloads/history` redirects to `#history` |
+| Profile | Reader. Visitors see a locked panel | `/profile` | Profile tab | Name and password, verification banner, download meter and usage, assistant usage |
+| Assistant | Reader. Visitors see a log-in prompt | Panel on every reader page except Library | Panel on every tab except Library | Streaming, stop, quota hint, confirm cards, follow-ups, History (verified accounts) |
+| Privacy, Terms | Anyone | `/privacy`, `/terms` | `(auth)/privacy`, `(auth)/terms` | |
+| 404 | Any | `not-found` | `+not-found` | |
+| Offline | Any | Banner under the top bar | Banner under the header | Retry on a failed page. Offline, Android Library lists only saved books |
 
-- Administrators do not browse, download, or rate. After login they land on `/admin`. Opening `/`, `/browse`, `/search`, `/books/*`, `/library`, `/favorites`, or `/profile` sends them back to `/admin`. Below 768px the same four operator items are tabs. Android never shows those screens.
-- A guest can still open Log in and Register, so an anonymous session can become an account. A reader or an administrator who opens those pages is sent to their home.
-- The downloads chart lives on Analytics. With no download rows it shows "No downloads yet. They will appear here as readers download books." `/admin/downloads` redirects there.
-- Creating, editing, and deleting books and users is on screen and switched off. The helper text is "Arrives in Phase 2." An administrator cannot delete or demote their own account, and the last administrator cannot be removed.
-- Added dates and joined dates say "Not recorded". The local catalog and `users.json` do not store those timestamps.
-- There is no database, so search, library, favorites, and admin figures run in the Next.js server against the catalog and the JSON files. The SQL migration is the contract for later.
-- Library and favorites for `dane@elibrary.local` are seeded in `web/data` so the demo can show a populated library. Downloads stay empty.
-- Guest download copy uses 5 of 5 left, because guest downloads are not counted yet.
-- Email confirmation is not turned on. Check your email appears only after Forgot password, and no email is sent.
-- `/reset-password` without `?token=` (or with `token=expired`) shows the expired link. Any other token shows the form. The new password is not stored, because there is no mailer.
-- Added dates on the admin book list say "Not recorded". The catalog has no created date.
+## Admin (web only)
+
+| Screen | Web | Android | States |
+|---|---|---|---|
+| 403 | `/admin/*` for a signed-in non-admin | none | The panel itself |
+| Dashboard | `/admin` | Notice only | Skeleton, nothing to review, retry |
+| Analytics | `/admin/analytics` | none | Range 7, 30, 90 days, no downloads, retry |
+| Books | `/admin/books` | none | Skeleton, no matches, retry, Delete (blocked when the book has downloads) |
+| Add, edit book | `/admin/books/new`, `/admin/books/[id]/edit` | none | Required fields, URL checks |
+| Users | `/admin/users` | none | Search, filters, no matches |
+| Create user | `/admin/users/new` | none | Password or invite |
+| User detail | `/admin/users/[id]` | none | Role, disable, reset, delete, each with its safeguard message |
+| Activity log | `/admin/activity` | none | Paged, masked identities |
+| Account settings | `/admin/account` | none | Name and password |
+| Admin notice | none | `admin-notice` | Notice and Log out |
+
+Details: [admin.md](admin.md).
+
+## Development only
+
+| Screen | Where | Notes |
+|---|---|---|
+| State gallery | `/dev/states` (signed in) | Samples of skeleton, empty, 403 and 404, and the download-limit dialog. Returns 404 in production |
+
+## Navigation shape
+
+- Readers: web rail and Android tabs are Browse, Library, Favorites, Profile. Search is in the shell.
+- Admins: Dashboard, Analytics, Books, Users. On the web, below 768px these become tabs. Android has no admin screens.
+- Android has no landing page. It opens on the sign-in screen, or on Browse when signed in or continuing as a visitor.
+- `/api/*` paths, `/auth/callback`, and `/guest` are routes without screens ([api.md](api.md#not-an-api)).
+
+## Behavior notes
+
+- Administrators do not browse, download, or rate. Reader routes redirect them to `/admin`.
+- A visitor can open Log in and Register, so a visitor session can become an account.
+- Visitors can open `/browse`, `/search`, and book pages. They cannot download, keep shelves, read, or ask the assistant.
+- The downloads chart lives on Analytics. With no rows it reads "No downloads yet. They will appear here as readers download books." `/admin/downloads` redirects there.
+- Email confirmation on the Supabase project is off, so registering signs the reader in at once. Verification is optional and raises the download limit from 5 to 10.
+- Counts and limits on screen come from the database. Sign-up copy and the email say "5" and "10" as words.
+- Reduced motion is honored on both apps. Motion tokens: [design/tokens.md](../design/tokens.md#motion).

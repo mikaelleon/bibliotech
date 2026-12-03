@@ -1,5 +1,7 @@
 # Library: UX audit and implementation prompts
 
+> **Historical brief.** A prompt given to the coding agent during development. It describes intent at the time and may not match the code. Current behavior is in the pages listed in [README.md](../README.md).
+
 Scope: the reader's **Library** on web (`/library`) and Android (Library tab), and what feeds it: Add to Library, reading lists, collections, downloads on the device, reading progress, removal, and sorting.
 
 Method: code review of the current working tree (9 November 2026, including uncommitted collections work), then an on-screen check signed in as a test reader. The check was done in dark mode at 1280px, at about 800px, and at 375px. Section 2.8 lists what the screen confirmed and what it added. Nothing was added, removed, or deleted during the check.

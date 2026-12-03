@@ -1,5 +1,7 @@
 # Phase 2 notes
 
+> **Historical log.** Decisions and spikes from the move to Supabase (November 2026). Statements like "not run against the live database" and "still to do" were true when written. For the current state read [architecture.md](architecture.md), [database.md](database.md), and [api.md](api.md). This log is still the best source for why the reader, offline storage, and importer work as they do.
+
 Running log of decisions, deviations from `docs/prompts/phase2-implementation.md`, **[CONFIRM]** items and **[SPIKE]** results.
 
 ## Decisions

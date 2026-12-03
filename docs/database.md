@@ -1,75 +1,182 @@
 # Database
 
-The hosted Supabase project is `bibliotech` (ref `nsusvjlticyuxrshgusg`), linked with `supabase link`. The apps still read `web/data/*.json` until auth and data move to Supabase in Phase 2 step 0. Migrations apply in version order: `001`, `002`, `003`, then timestamped files from `supabase migration new`.
+Supabase Postgres 17 (`supabase/config.toml`), plus Supabase Auth and one private Storage bucket. The hosted project is `bibliotech`. Everything below is in `supabase/migrations/`, applied in filename order. This page describes the schema as it stands after the last migration, then lists the migrations in order.
 
-Apply to the hosted project:
+## Working with migrations
 
 ```bash
-supabase db push --remote --dry-run
-supabase db push --remote
+supabase db push --dry-run     # see what would run
+supabase db push               # apply to the linked project
+supabase migration new <name>  # new timestamped file
 ```
 
-`supabase/migrations/001_base_schema.sql` creates the base tables:
+Rules the existing files follow, and new ones should too:
+
+- Every `security definer` function sets `search_path = ''` and schema-qualifies every name. A test enforces this ([testing.md](testing.md)).
+- Money-like and time-like math runs in UTC (`set timezone = 'UTC'`).
+- Every table has row security on. Default `anon` and `authenticated` privileges are revoked, then exactly the needed grants are added back.
+- Functions only the server calls are granted to `service_role` and nobody else. The server calls them with the secret key after checking the caller.
+- Errors from admin functions are short codes the app maps to messages: `not allowed` (42501), `invalid` (22023), `not found` (P0002), `self`, `last admin`, `has downloads` (23503).
+- Do not run `supabase/dev-seed.sql` as a script. It holds commented statements to paste by hand (promote an admin, sample shelf rows).
+
+## Who can do what
+
+| Role | How it reaches the database | Sees |
+|---|---|---|
+| Visitor (`anon`) | Publishable key, no session | `books`, and `book_engagement()` |
+| Reader (`authenticated`) | Publishable key plus the user's JWT | Own rows only (see per-table policies) |
+| Administrator | Same as a reader, `profiles.role = 'admin'` | Everything an `admin_*` function returns. Raw tables stay closed except `profiles` and `downloads` selects |
+| Server (`service_role`) | Secret key, in route handlers and server actions only | Bypasses row security. Calls the service-only functions |
+
+The admin check is `is_admin()` (stable, security definer, true when `auth.uid()` has `profiles.role = 'admin'`). Every admin function starts with it and raises `not allowed` otherwise.
+
+## Tables
+
+### Accounts
 
 | Table | Columns | Client access |
 |---|---|---|
-| `profiles` | `id` (= `auth.users.id`), `display_name`, `role` (`user` or `admin`), `created_at` | Select own row; update `display_name` only. Created by the `on_auth_user_created` trigger |
-| `books` | `id`, `title`, `author`, `category`, `language`, `published`, `license`, `source_name`, `source_url`, `summary`, `summary_short`, `cover_url`, timestamps | Select for everyone, including visitors. Writes use the secret key on the server |
-| `downloads` | `id`, `user_id` (nullable), `book_id`, `created_at` | Select own rows. No client writes; Phase 2 adds `request_download()` |
-| `favorites` | `user_id`, `book_id`, `created_at` | Select, insert, delete own rows |
+| `profiles` | `id` (= `auth.users.id`), `display_name`, `role` (`user` or `admin`), `created_at`, `email_verified_at` | Select own row. Admins select all. Update `display_name` only |
+| `quota_limits` | `tier` (`guest`, `registered`), `max_books`: 5 and 10 | None |
+| `email_verifications` | `user_id`, `email`, `token_hash` (SHA-256), `expires_at`, `used_at`, `created_at` | None |
 
-Every table revokes the default `anon` and `authenticated` privileges and grants back only the access above. `handle_new_user()` is `security definer` with `search_path = ''` and reads only `display_name` from user metadata, so a client cannot sign up as an admin.
+`handle_new_user()` (security definer) creates the profile on sign-up and reads only `display_name` from user metadata, so a client cannot sign up as an admin.
 
-`supabase/migrations/002_admin_and_library.sql` adds:
+Role and verification are protected twice:
 
-- `library_items (user_id, book_id, created_at)` with primary key `(user_id, book_id)`. Row security lets a signed-in user read and write only their own rows.
-- `is_admin()`, a stable security-definer function. It is true when `auth.uid()` has `profiles.role = 'admin'`.
-- Select policies so an admin can read `profiles` and `downloads`.
-- `admin_stats()` and `admin_list_users(search, lim, off)`. Both raise `not allowed` when `is_admin()` is false. Execute is revoked from `anon` and `public` and granted to `authenticated`. Emails are returned only by `admin_list_users`.
-- A column revoke on `profiles.role` plus a restrictive update policy so a user cannot change their own role.
+- Column privileges: `UPDATE (role)` and `UPDATE (email_verified_at)` are revoked from `anon` and `authenticated`.
+- Trigger `profiles_guard_role` (`guard_profile_role()`) rejects a change to `role` or `id` when `current_user` is `anon` or `authenticated`. It replaced a self-referencing policy that raised "infinite recursion detected in policy for relation profiles". Security-definer functions and the secret key run as other roles and pass.
 
-`supabase/dev-seed.sql` holds commented statements only. To make the first admin, sign up in the app, then run the promote statement in the SQL editor. Paste them by hand to promote an account and to insert sample favorites and library rows. Do not put a service-role key in client code or in git.
+A changed email (`on_auth_user_email_changed` trigger on `auth.users`) clears `email_verified_at` and voids open links.
 
-Until the apps move to Supabase, the server repeats the same checks in process: admin pages read the session role, library and favorites are filtered by the signed-in email, and profile updates never write `role`.
+### Catalog
 
-Known follow-ups for the Phase 2 migration: `library_items` (from `002`) keeps the default `anon` grant, though RLS still blocks anon rows; and `is_admin()` plus the admin RPCs use `search_path = public` instead of `''`.
-
-`supabase/migrations/003_admin_support.sql` replaces the two admin functions and adds a third. It does not edit `002`. Apply `002` first, then `003`.
-
-- `admin_stats()` keeps the same counts and adds `downloadsPerDay`: one object per day for the last 30 days, including days with zero downloads.
-- `admin_list_users` adds `total_count`, the number of matches before limit and offset. The return type changed, so `003` drops the old function before creating it.
-- `admin_list_downloads(lim, off)` returns a user label (display name, email, or "Guest" for a missing or anonymous user), the book title, the download time, and `total_count`.
-- Execute on all three is revoked from `anon` and `public` and granted to `authenticated`. Each function still raises `not allowed` when `is_admin()` is false.
-
-The role revoke and the restrictive update policy stay in `002`. `003` does not weaken them.
-
-`supabase/migrations/20261107140322_catalog_slugs.sql` adds `books.slug` (unique, lowercase words joined by hyphens, not null) and loads the 19 Phase 1 books. The apps address books by slug, so `library_items` and `favorites` rows join `books` to read it.
-
-`supabase/migrations/20261107141845_email_verified_at.sql` adds `profiles.email_verified_at`. Null means the Guest tier; set means Registered. Only the server writes it.
-
-`supabase/migrations/20261107142501_quota_and_verification.sql`:
-
-| Object | What it does | Who can call or read it |
+| Table | Columns | Client access |
 |---|---|---|
-| `quota_limits (tier, max_books)` | `guest = 5`, `registered = 10`. The only place the limits live | No client access |
-| `account_tier(uid)` | `admin`, `registered` (email verified) or `guest` | Server functions only |
-| `quota_period(anchor, now)` | Monthly window from the registration time, in UTC. Months are added to the anchor itself, so Jan 31 renews Feb 28 (or 29), then Mar 31 | `authenticated`, `service_role` |
-| `quota_status(uid)` | `{ tier, used, limit, periodStart, resetsAt }`. `used` = books first downloaded in the current period | `service_role` |
-| `my_quota()` | `quota_status` for the caller (`auth.uid()`); never takes an id | `authenticated` |
-| `downloads` | Reshaped: one row per (user, book) with `first_downloaded_at`, `last_downloaded_at`, `times_downloaded`, `last_device_label` | Select own rows (admins: all). No client writes |
-| `request_download(user, book, device, confirm_repeat)` | The only writer of `downloads`. Per-user advisory lock; statuses `forbidden`, `not_found`, `not_available`, `already_downloaded`, `repeat_ok`, `quota_exceeded`, `ok` | `service_role` |
-| `email_verifications` | One row per link: SHA-256 `token_hash`, `email`, `expires_at`, `used_at` | No client access |
-| `verify_email_token(hash)` | Checks and uses a token in one transaction; sets `email_verified_at`. Statuses `verified`, `already_verified`, `invalid`, `used`, `expired`, `email_changed` | `service_role` |
-| Trigger `on_auth_user_email_changed` | A changed email clears `email_verified_at` and voids open links | Runs on `auth.users` |
-| `admin_stats()` | Adds `guestUsers` and `repeatDownloads`; per-day counts use `first_downloaded_at` | `authenticated`, refuses non-admins |
-| `admin_list_users(search, lim, off)` | Adds `email_verified_at`, `tier`, `downloads_used` (this period), `download_limit`, `resets_at` | `authenticated`, refuses non-admins |
-| `admin_list_downloads(lim, off)` | One row per (user, book) with first and last dates and `times_downloaded` | `authenticated`, refuses non-admins |
+| `books` | `id`, `slug` (unique, `^[a-z0-9]+(-[a-z0-9]+)*$`), `title`, `author`, `category`, `language`, `published`, `license`, `source_name`, `source_url`, `source`, `source_id`, `summary`, `summary_short`, `cover_url`, `file_path`, `file_size_bytes` (1 to 5,242,880, or null), `attribution`, timestamps | Select for everyone, including visitors (`books_select_all`). Writes: `admin_save_book` and `admin_delete_book`, and the importer with the secret key |
 
-It also removes the `anon` grant on `library_items` and recreates `is_admin()` with `search_path = ''`. Every function in it uses `search_path = ''`.
+`(source, source_id)` is unique when both are set. The apps address every book by `slug`. A book with no `file_path` cannot be downloaded.
 
-`supabase/migrations/20261107233000_book_files.sql` (apply with the same `supabase db push --remote` consent as the others):
+The private Storage bucket `books` holds the EPUBs: 5 MB cap, `application/epub+zip` only, no client select policy. The importer uploads with the secret key. The download route hands out 60-second signed URLs.
 
-- `books` gains `source`, `source_id`, `file_path`, `file_size_bytes` (1 to 5,242,880, or null), and `attribution`. Unique on `(source, source_id)` when both are set.
-- Private Storage bucket `books`, 5 MB, `application/epub+zip`. No client select policy. The server uploads with the secret key and hands out 60-second signed URLs.
-- `request_download` now returns `not_available` unless `books.file_path` is set. A catalog row with no file cannot be downloaded.
-- `reading_progress (user_id, book_id, cfi, progress, updated_at)`. A signed-in user can read and write only their own rows.
+### Reader data
+
+All of these are limited to the owning account by row security. The policy is `(select auth.uid()) = user_id`, or for `collection_items`, ownership of the parent collection.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `favorites` | `user_id`, `book_id`, `created_at` | Primary key `(user_id, book_id)`. Select, insert, delete |
+| `library_items` | `user_id`, `book_id`, `created_at` | The Library shelf. Select, insert, delete. No `anon` grant |
+| `collections` | `id`, `user_id`, `name` (1 to 80 chars), `kind`, `created_at` | Named groups inside the Library. Unique on `(user_id, kind, name)`. Full access to own rows |
+| `collection_items` | `collection_id`, `book_id`, `position`, `created_at` | A book can sit in several collections. Dropping it from a collection leaves it in the Library |
+| `reading_progress` | `user_id`, `book_id`, `cfi`, `progress`, `updated_at` | Select, insert, update, delete on own rows. The web and Android apps write through `PUT /api/books/:id/progress` |
+
+`collections.kind` allows `collection` and `reading_list`. Reading lists were folded into collections (`20261109090000`), so new rows use `collection`. The column stays.
+
+### Downloads
+
+| Table | Columns | Client access |
+|---|---|---|
+| `downloads` | `user_id` (nullable), `book_id`, `first_downloaded_at`, `last_downloaded_at`, `times_downloaded`, `last_device_label`, `devices text[]` | Select own rows. Admins select all. **No client writes** |
+
+One row per (account, book). Deleting an account sets `user_id` to null (`on delete set null`) so statistics survive. A book that has download rows cannot be deleted by an admin.
+
+`request_download()` is the only writer.
+
+### Assistant
+
+| Table | Holds | Client access |
+|---|---|---|
+| `ai_limits` | `tier`, `per_day`, `per_month`: guest 5 and 100, registered 20 and 400, admin 40 and 800 | None |
+| `ai_requests` | One row per Gemini call: `user_id`, `ip_hash`, `status` (`pending`, `ok`, `refused`, `partial`, `failed`), `model`, token counts, `latency_ms`, `counts_for_quota`. **Metadata only, never message text** | None |
+| `ai_chats` | `id`, `user_id`, `title` (1 to 80), `created_at`, `updated_at` | Select and delete own rows |
+| `ai_chat_messages` | `id`, `chat_id`, `user_id`, `seq`, `role` (`user` or `model`), `body` (1 to 4000) | Select own rows |
+
+`ai_chat_messages` is the one place message text is stored. See [ai-assistant.md](ai-assistant.md).
+
+### Audit
+
+`admin_audit_log` (`id`, `admin_id` set null on delete, `action`, `target_user_id`, `detail jsonb`, `created_at`). Row security is on with no policies and no grants. Rows are written by `admin_log()` and read by `admin_list_audit()` only.
+
+## Functions
+
+### Downloads and quota
+
+| Function | What it does | Callable by |
+|---|---|---|
+| `account_tier(uid)` | `admin`, `registered` (email verified), or `guest` | Server functions only |
+| `quota_period(anchor, now)` | The current monthly window, anchored on the registration time in UTC. Months are added to the anchor itself, so Jan 31 renews Feb 28 or 29, then Mar 31 | `authenticated`, `service_role` |
+| `quota_status(uid)` | `{ tier, used, limit, periodStart, resetsAt }`. `used` is books first downloaded in the current period | `service_role` |
+| `my_quota()` | `quota_status` for `auth.uid()`. Never takes an id | `authenticated` |
+| `request_download(user, book, device, confirm_repeat)` | The only writer of `downloads`. Takes a per-user advisory lock. Returns a status: `forbidden`, `not_found`, `not_available`, `already_downloaded`, `repeat_ok`, `quota_exceeded`, `ok`, plus `used`, `limit`, `tier`, `resetsAt` | `service_role` |
+| `verify_email_token(hash)` | Checks and consumes a token in one transaction and sets `email_verified_at`. Statuses: `verified`, `already_verified`, `invalid`, `used`, `expired`, `email_changed` | `service_role` |
+| `book_engagement()` | Per slug: downloads (including repeats), favorites, library adds. Aggregates only, no account ids. Rows with no activity are left out | `anon`, `authenticated` |
+
+Quota rules: unverified accounts get 5 new books a period, verified accounts 10, administrators none. A book already in the account's history never uses another slot, whatever its date. The period is anchored on `profiles.created_at`, not the calendar month.
+
+### Admin
+
+All check `is_admin()`. All are granted to `authenticated` and revoked from `anon` and `public`. Aggregate functions return no names or emails; the others mask identity (`mask_identity`, for example `d***@gmail.com`).
+
+| Function | Purpose |
+|---|---|
+| `admin_stats(p_days)` | Dashboard and analytics counts. `p_days` is 7, 30, or 90 (anything else becomes 30). Unique downloads (one per reader and book) and download events (every save), per-day series, guest and repeat counts, top books with slugs |
+| `admin_insights(p_days)` | Signups per day, the verification funnel, quota pressure, catalog health, reading activity. Aggregates only |
+| `admin_list_users(search, lim, off, p_role, p_type)` | Search, role filter, and tier filter run in SQL. Wildcards are escaped. Returns `total_count`, tier, this period's usage, and whether the account is disabled |
+| `admin_get_user(p_user)` | One account plus shelf counts (never shelf contents). Writes a `view_user` audit row |
+| `admin_list_downloads(lim, off)` | Download rows with a masked reader, title, dates, `times_downloaded`, `total_count` |
+| `admin_list_audit(lim, off)` | The audit log with masked identities |
+| `admin_log(action, target, detail)` | Appends an audit row |
+| `admin_set_user_role(user, role)` | Refuses `self` and removing the `last admin`. Locks admin rows so two demotions cannot race |
+| `admin_save_book(...)` | Create or update by slug. Validates fields, rejects `javascript:` and `data:` URLs |
+| `admin_delete_book(slug)` | Refuses with `has downloads` when download rows exist |
+| `admin_guard_target(user, allow_self)` | Shared check before an account action: admin only, target exists, not yourself |
+
+Disable, delete, create, and password reset change `auth.users`, so they run in the app through the Auth admin API (`web/src/lib/admin-actions.ts`), each followed by an `admin_log` call.
+
+### Assistant
+
+| Function | What it does | Callable by |
+|---|---|---|
+| `ai_usage_snapshot(uid)` | Tier, used today and this month, limits, reset times | `service_role` |
+| `reserve_ai_request(user, ip_hash, global_daily, global_rpm, ip_daily, burst_seconds)` | Atomic, per-user lock. Checks in order: burst (`too_fast`), in flight (`busy`), daily and monthly (`daily_limit`, `monthly_limit`), per-IP (`ip_limit`), global daily (`assistant_resting`), global per-minute (`busy_try_again`). On success inserts a `pending` row and returns its `requestId` | `service_role` |
+| `finish_ai_request(id, status, model, prompt, output, ms)` | Closes the row | `service_role` |
+| `log_ai_extra_call(user, ip_hash, model, status)` | Records a fallback-model retry that Google also counts | `service_role` |
+| `ai_quota_status(uid)` | Usage for the response stream | `service_role` |
+| `my_ai_quota()` | Usage for `auth.uid()` | `authenticated` |
+| `purge_old_ai_requests(days)` | Retention helper, default 90 days | `service_role` |
+| `append_ai_chat_turn(user, chat, title, user_text, model_text)` | The only chat writer. Creates the chat for verified accounts, keeps the 50 newest chats, refuses past 200 messages (`chat_full`) | `service_role` |
+| `purge_old_ai_chats(days)` | Deletes chats idle for 90 days. Not scheduled: call it from a job or by hand | `service_role` |
+
+`ai_requests` counting: the user's quota counts rows with `counts_for_quota` and status other than `failed`. Global, per-minute, and per-IP counters count every row, because Google counts failed and fallback calls against the project. A `pending` row older than 60 seconds counts as finished, so a crash cannot block a user.
+
+## Migration history
+
+| File | What it adds |
+|---|---|
+| `001_base_schema.sql` | `profiles`, `books`, `downloads`, `favorites`, `handle_new_user()`, base policies and grants |
+| `002_admin_and_library.sql` | `library_items`, `is_admin()`, admin select policies, first `admin_stats` and `admin_list_users`, the role column revoke |
+| `003_admin_support.sql` | Replaces both admin functions, adds `admin_list_downloads` |
+| `20261107140322_catalog_slugs.sql` | `books.slug`, the first 19 books |
+| `20261107141845_email_verified_at.sql` | `profiles.email_verified_at` |
+| `20261107142501_quota_and_verification.sql` | `quota_limits`, tiers, monthly period, `downloads` reshaped to one row per (user, book), `request_download`, `my_quota`, email verification, the email-change trigger, admin functions for tiers |
+| `20261107233000_book_files.sql` | File columns on `books`, the `books` bucket, the file check in `request_download`, `reading_progress` |
+| `20261109083000_collections.sql` | `collections`, `collection_items` |
+| `20261109090000_collections_only.sql` | Folds reading lists into collections |
+| `20261109100000_download_devices.sql` | `downloads.devices`, `request_download` records every device |
+| `20261109120000_clean_book_titles.sql` | Strips MARC subfield codes from imported titles. Slugs unchanged |
+| `20261110090000_admin_privacy.sql` | `admin_audit_log`, `admin_log`, `admin_list_audit`, `mask_identity`, `admin_get_user`, SQL-side user search and filters |
+| `20261111090000_admin_analytics.sql` | `admin_stats(p_days)` with unique downloads versus events |
+| `20261112090000_admin_writes.sql` | `admin_set_user_role`, `admin_save_book`, `admin_delete_book` |
+| `20261113090000_admin_accounts.sql` | Downloads survive account deletion, `admin_guard_target`, disabled flag in user lists |
+| `20261114090000_admin_insights.sql` | `admin_insights` |
+| `20261119100000_featured_books.sql` | `book_engagement()` |
+| `20261119110000_ai_assistant.sql` | `ai_limits`, `ai_requests`, the reservation and quota functions |
+| `20261119140000_ai_chats.sql` | `ai_chats`, `ai_chat_messages`, `append_ai_chat_turn`, `purge_old_ai_chats` |
+| `20261125090000_profiles_role_guard.sql` | Drops the recursive `profiles_keep_own_role` policy, adds the `profiles_guard_role` trigger |
+
+Files `001` to `003` use short numeric names from before the project adopted `supabase migration new`. They sort first and still apply in order.
+
+## Local checks
+
+The SQL tests load every migration into an in-memory Postgres, so a migration that fails to apply fails the suite. See [testing.md](testing.md).

@@ -30,6 +30,10 @@ export function assistantConfig() {
     burstSeconds: intEnv("AI_BURST_SECONDS", 3),
     ipDaily: intEnv("AI_IP_DAILY_LIMIT", 60),
     catalogFullMax: intEnv("AI_CATALOG_FULL_MAX", 150, 1),
+    // Tool calling lets the model query the live database. Set AI_TOOLS=off for the old one-call mode.
+    tools: !/^(0|off|false|no)$/i.test(process.env.AI_TOOLS?.trim() ?? ""),
+    // Extra Gemini rounds a question may use for tool calls. Each one counts toward the global limits.
+    maxToolRounds: intEnv("AI_MAX_TOOL_ROUNDS", 3),
   };
 }
 

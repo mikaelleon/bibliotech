@@ -8,9 +8,22 @@ import { appendChatTurn, chatIsFull, loadChatHistory } from "@/lib/assistant/cha
 import { assistantConfig } from "@/lib/assistant/config";
 import { clampHistory, filterMessage, REJECTION_MESSAGES } from "@/lib/assistant/filter";
 import { openGeminiStream, type GeminiOpen } from "@/lib/assistant/gemini";
-import { buildContents, catalogBlock, RefusalStripper, shelfBlock, SYSTEM_PROMPT, TailStripper } from "@/lib/assistant/prompt";
+import {
+  buildContents,
+  catalogBlock,
+  overviewBlock,
+  RefusalStripper,
+  shelfBlock,
+  SYSTEM_PROMPT,
+  TailStripper,
+  TOOL_SYSTEM_PROMPT,
+  type GeminiContent,
+  type GeminiPart,
+} from "@/lib/assistant/prompt";
 import { selectRelevant } from "@/lib/assistant/retrieve";
 import { loadShelf } from "@/lib/assistant/shelf";
+import { runTool, TOOL_DECLARATIONS, toolStatus } from "@/lib/assistant/tools";
+import { createDbBackend } from "@/lib/assistant/tools-db";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requestUser } from "@/lib/supabase/request";
 
@@ -40,7 +53,10 @@ function sse(event: string, data: unknown): Uint8Array {
   return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-/** POST /api/assistant — one Gemini call per question, streamed back as server-sent events. */
+/**
+ * POST /api/assistant — streamed back as server-sent events. With tools on (default) the model may
+ * call read-only database lookups first, up to AI_MAX_TOOL_ROUNDS extra Gemini calls per question.
+ */
 export async function POST(request: Request) {
   const user = await requestUser(request);
   if (!user) return apiError(401, "unauthenticated", "Log in to use the assistant.");
@@ -137,7 +153,7 @@ export async function POST(request: Request) {
   }
 
   // Build the prompt. Past AI_CATALOG_FULL_MAX books, send only the best keyword matches.
-  let contents;
+  let contents: GeminiContent[] = [];
   let titles: ReadonlyMap<string, { title: string }> = new Map();
   let shelf: ShelfState = EMPTY_SHELF;
   try {
@@ -145,13 +161,19 @@ export async function POST(request: Request) {
     const [all, loadedShelf] = await Promise.all([getCatalogForAssistant(), loadShelf(user.supabase, user.id)]);
     shelf = loadedShelf;
     titles = new Map(all.map((b) => [b.slug, { title: b.title }]));
-    const tooLarge = all.length > config.catalogFullMax;
+    const tooLarge = !config.tools && all.length > config.catalogFullMax;
     const query = [...history.filter((t) => t.role === "user").map((t) => t.text), filtered.message].join(" ");
     const lines = tooLarge ? selectRelevant(all, query, Math.min(10, config.catalogFullMax)) : all;
     // A shelf change must name a book the model can see, so shelf books always make the cut.
     const shown = new Set(lines.map((b) => b.slug));
     const extra = all.filter((b) => !shown.has(b.slug) && (shelf.library.includes(b.slug) || shelf.favorites.includes(b.slug)));
-    const context = `${catalogBlock(tooLarge ? [...lines, ...extra] : lines, tooLarge)}
+    const counts = new Map<string, number>();
+    for (const b of all) counts.set(b.category, (counts.get(b.category) ?? 0) + 1);
+    // Tool mode sends a short overview and lets the model query the database; otherwise the catalog goes in the prompt.
+    const first = config.tools
+      ? overviewBlock(all.length, [...counts.entries()].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count))
+      : catalogBlock(tooLarge ? [...lines, ...extra] : lines, tooLarge);
+    const context = `${first}
 
 ${shelfBlock(shelf, titles)}`;
     contents = buildContents(context, history, filtered.message);
@@ -160,34 +182,48 @@ ${shelfBlock(shelf, titles)}`;
     return apiError(502, "upstream_error", "The assistant couldn't load the library. Try again.");
   }
 
-  // Primary model, then the fallback once, only before any text has streamed.
+  // One round = primary model, then the fallback once, only before any text has streamed.
   const abort = new AbortController();
   request.signal.addEventListener("abort", () => abort.abort());
-  const open = (model: string) =>
-    openGeminiStream({ model, system: SYSTEM_PROMPT, contents, maxOutputTokens: config.maxOutputTokens, signal: abort.signal });
-
-  let opened: GeminiOpen = await open(config.model);
-  if (!opened.ok) {
-    const canFallback = opened.retryable && config.fallbackModel && config.fallbackModel !== config.model;
-    console.warn("assistant: primary model failed", opened.model, opened.status);
-    if (canFallback) {
-      // Google counts the failed call, so the global counters must too. Not charged to the user.
-      await admin.rpc("log_ai_extra_call", {
-        p_user: user.id,
-        p_ip_hash: ipHash,
-        p_model: opened.model,
-        p_status: "failed",
+  const system = config.tools ? TOOL_SYSTEM_PROMPT : SYSTEM_PROMPT;
+  const backend = config.tools ? createDbBackend() : null;
+  const openRound = async (withTools: boolean): Promise<GeminiOpen> => {
+    const open = (model: string) =>
+      openGeminiStream({
+        model,
+        system,
+        contents,
+        maxOutputTokens: config.maxOutputTokens,
+        tools: withTools ? TOOL_DECLARATIONS : undefined,
+        signal: abort.signal,
       });
-      opened = await open(config.fallbackModel);
-      if (!opened.ok) console.warn("assistant: fallback model failed", opened.model, opened.status);
+    let result = await open(config.model);
+    if (!result.ok) {
+      const canFallback = result.retryable && config.fallbackModel && config.fallbackModel !== config.model;
+      console.warn("assistant: primary model failed", result.model, result.status);
+      if (canFallback) {
+        // Google counts the failed call, so the global counters must too. Not charged to the user.
+        await admin.rpc("log_ai_extra_call", {
+          p_user: user.id,
+          p_ip_hash: ipHash,
+          p_model: result.model,
+          p_status: "failed",
+        });
+        result = await open(config.fallbackModel);
+        if (!result.ok) console.warn("assistant: fallback model failed", result.model, result.status);
+      }
     }
-  }
+    return result;
+  };
+
+  const opened = await openRound(config.tools);
   if (!opened.ok) {
     await finish("failed", opened.model);
     return apiError(502, "upstream_error", "The assistant couldn't answer right now. Try again.");
   }
 
-  const { stream, model } = opened;
+  let model = opened.model;
+  let current = opened;
   const stripper = new RefusalStripper();
   const suggest = new TailStripper();
 
@@ -216,16 +252,49 @@ ${shelfBlock(shelf, titles)}`;
 
       send("meta", { quota: await quota() });
       try {
-        for await (const chunk of stream) {
-          promptTokens = chunk.promptTokens ?? promptTokens;
-          outputTokens = chunk.outputTokens ?? outputTokens;
-          const text = suggest.push(stripper.push(chunk.text));
-          if (text) {
-            delivered = true;
-            reply += text;
-            send("delta", { text });
+        for (let round = 0; ; round++) {
+          const calls: GeminiPart[] = [];
+          let roundText = "";
+          let roundPrompt: number | undefined;
+          let roundOutput: number | undefined;
+          for await (const chunk of current.stream) {
+            roundPrompt = chunk.promptTokens ?? roundPrompt;
+            roundOutput = chunk.outputTokens ?? roundOutput;
+            if (chunk.callParts) calls.push(...chunk.callParts);
+            roundText += chunk.text;
+            const text = suggest.push(stripper.push(chunk.text));
+            if (text) {
+              delivered = true;
+              reply += text;
+              send("delta", { text });
+            }
+            if (clientGone) break;
           }
-          if (clientGone) break;
+          if (roundPrompt !== undefined) promptTokens = (promptTokens ?? 0) + roundPrompt;
+          if (roundOutput !== undefined) outputTokens = (outputTokens ?? 0) + roundOutput;
+          if (clientGone || calls.length === 0 || !backend) break;
+
+          // The model asked for lookups. Run them (read-only, capped), hand the results back, ask again.
+          // The last allowed round is sent without tools, so the model has to answer in text.
+          const results: GeminiPart[] = [];
+          for (const part of calls.slice(0, 4)) {
+            const call = part.functionCall!;
+            send("status", { text: toolStatus(call.name) });
+            results.push({ functionResponse: { name: call.name, response: await runTool(call.name, call.args, backend, shelf) } });
+          }
+          contents.push(
+            { role: "model", parts: [...(roundText ? [{ text: roundText }] : []), ...calls.slice(0, 4)] },
+            { role: "user", parts: results },
+          );
+          // Each extra Gemini call counts toward the global and per-IP limits, never the user's.
+          await admin.rpc("log_ai_extra_call", { p_user: user.id, p_ip_hash: ipHash, p_model: model, p_status: "ok" });
+          const next = await openRound(round + 1 < config.maxToolRounds);
+          if (!next.ok) {
+            failed = true;
+            break;
+          }
+          current = next;
+          model = next.model;
         }
         const tail = suggest.push(stripper.flush()) + suggest.flush();
         if (tail) {

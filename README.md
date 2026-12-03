@@ -28,22 +28,25 @@ Status of the project brief. Reference for the interface: [z-library.sk](https:/
 | 9 | Synchronized user information and download records | Done | One Supabase project and `/api/downloads` shared by both clients |
 | 10 | Administrator dashboard on the website | Done | `/admin`: dashboard, analytics, catalog, accounts, audit log |
 | 11 | Shared database and RESTful API integration | Done | Supabase Postgres and route handlers in `web/src/app/api/` ([API docs](docs/api.md)) |
-| 12a | Cybersecurity | Partial | Row security, server-only secret key, rate limits, hashed tokens. Security headers (CSP, HSTS, X-Frame-Options) are not set |
-| 12b | Testing | Partial | Unit tests for featured ranking, assistant, and importer only. No auth, quota, admin, or Android tests |
+| 12a | Cybersecurity | Partial | Row security, server-only secret key, rate limits, hashed tokens, EPUB sanitizer, security headers (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy). No Content-Security-Policy yet. Rate limits are per process ([security](docs/security.md)) |
+| 12b | Testing | Partial | 124 automated tests: web (featured ranking, assistant, EPUB sanitizer), SQL security boundaries over every migration, and the importer. No Android, end-to-end auth, quota, or admin-flow tests. CI does not run them ([testing](docs/testing.md)) |
 | 12c | Cloud deployment (Wasmer) | Not done | No Wasmer configuration yet |
-| 12d | DevOps (CI/CD) | Not done | No `.github/workflows/` yet |
+| 12d | DevOps (CI/CD) | Partial | GitHub Actions runs lint and the web build on every push to `main` and every pull request, and lints Android. No tests in CI, no deploy step |
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `web/` | Next.js 16 reader site, admin site, and route handlers |
-| `android/` | Expo Router app (package `app.elibrary`) |
+| `web/` | Next.js 16 reader site, admin site, and route handlers ([web/README.md](web/README.md)) |
+| `android/` | Expo Router app, package `app.elibrary` ([android/README.md](android/README.md)) |
 | `supabase/migrations/` | SQL migrations, applied in filename order |
+| `supabase/tests/` | SQL security tests that run every migration in an in-memory Postgres |
 | `supabase/dev-seed.sql` | Commented statements for promoting an admin. Not run automatically |
 | `scripts/import-books/` | Catalog importer. Runs on a machine, never inside either app |
-| `docs/` | API, database, assistant, and design notes |
+| `.github/workflows/ci.yml` | Lint and build |
+| `docs/` | Technical documentation. Start at [docs/README.md](docs/README.md) |
 | `design/` | Shared visual tokens |
+| `test-gemini.mjs` | Lists Gemini models, or sends one test prompt, to confirm a model id |
 
 ## What a reader can do
 
@@ -73,24 +76,26 @@ The assistant does not see this ranking. It is given catalog lines (slug, title,
 
 The web admin area covers:
 
-- Dashboard counts and the latest downloads
-- Analytics over a chosen day range
+- Dashboard counts, accounts that need attention, and the latest registrations and downloads
+- Analytics over 7, 30, or 90 days: downloads, top books, signups, the verification funnel, quota pressure, catalog health
 - Catalog create, edit, and delete. A book that already has download rows cannot be deleted
-- Accounts: create, edit role, reset access, and delete. Deleting an account keeps download rows and clears the person on them, so the counts stay honest
-- An audit log of admin writes
+- Accounts: create (password or invite), change role, disable, send a password reset, and delete. Deleting an account keeps download rows and clears the person on them, so the counts stay honest. Nobody can change or delete their own account, and the last administrator cannot be removed
+- An audit log of views and writes, with masked identities
 
-The first admin is promoted by hand. See the commented statement in `supabase/dev-seed.sql`.
+The first admin is promoted by hand. See the commented statement in `supabase/dev-seed.sql`. Detail: [docs/admin.md](docs/admin.md).
 
 ## Stack
 
 | Piece | Choice |
 |---|---|
-| Web | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| Web | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Radix UI |
 | Android | Expo SDK 58, Expo Router, React Native 0.88 |
 | Data | Supabase Postgres, Auth, Storage |
 | Books | EPUB from Project Gutenberg, metadata from Gutendex (CSV fallback) |
 | Mail | Resend, for the email-verification link |
 | Assistant | Gemini, called only from the web server |
+| Offline | IndexedDB and a service worker on web, `expo-sqlite` and `expo-file-system` on Android |
+| CI | GitHub Actions |
 
 ## Requirements
 
@@ -124,7 +129,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Create `web/.env.local` (it is not committed):
+Create `web/.env.local` (it is not committed). A local `web/.env.example` may exist, but `.env*` in `web/.gitignore` also ignores it, so treat this block as the reference:
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
@@ -136,7 +141,7 @@ APP_URL=http://localhost:3000
 RESEND_API_KEY=
 EMAIL_FROM=Bibliotech <books@your-domain>
 
-# Optional. Without GEMINI_API_KEY the assistant route refuses to start.
+# Optional. Without GEMINI_API_KEY and GEMINI_MODEL the assistant route answers 503.
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite
@@ -144,7 +149,7 @@ GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite
 
 `NEXT_PUBLIC_` values are safe in the browser. `SUPABASE_SECRET_KEY` bypasses row security. It stays on the server: downloads, verification, admin writes, and the featured-count fallback. Never put it in `android/.env` or in a `NEXT_PUBLIC_` / `EXPO_PUBLIC_` name.
 
-Other assistant knobs, all optional, are read in `web/src/lib/assistant/config.ts`: `AI_GLOBAL_DAILY_LIMIT` (1200), `AI_GLOBAL_RPM_LIMIT` (24), `AI_IP_DAILY_LIMIT` (60), `AI_IP_SALT`, `AI_MAX_MESSAGE_CHARS` (300), `AI_MAX_HISTORY_TURNS` (6), `AI_BURST_SECONDS` (3).
+Other assistant settings, all optional, are read in `web/src/lib/assistant/config.ts` and listed with defaults in [docs/ai-assistant.md](docs/ai-assistant.md#configuration).
 
 | Script | What it does |
 |---|---|
@@ -153,12 +158,9 @@ Other assistant knobs, all optional, are read in `web/src/lib/assistant/config.t
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
 
-Ranking tests, from `web/`:
+There is no `npm test` script in `web/`. The web tests run with Node directly. See [Tests](#tests).
 
-```bash
-node --experimental-strip-types --test src/lib/featured.test.ts
-node --experimental-strip-types --test src/lib/assistant/assistant.test.ts
-```
+Tests are listed under [Tests](#tests).
 
 ### 3. Android
 
@@ -183,6 +185,7 @@ EXPO_PUBLIC_API_URL=http://192.168.x.x:3000
 |---|---|
 | `npm start` | Expo dev server |
 | `npm run android` | Native Android build and run |
+| `npm run ios`, `npm run web` | Other Expo targets. Not used or tested |
 | `npm run lint` | ESLint |
 
 A development build is required after adding a library with native code. Expo Go does not include every module this app uses (`expo-sqlite`, `expo-secure-store`).
@@ -200,13 +203,27 @@ node import.mjs --source gutenberg --limit 220
 
 The script reads `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the environment or from `web/.env.local`. Gutendex supplies metadata. Files come from the Gutenberg harvest, at least two seconds apart. An edition over 5 MB is skipped. A written report lands in `docs/catalog-report.md`.
 
-```bash
-npm test
-```
-
-runs `lib.test.mjs`.
+`npm test` there runs `lib.test.mjs`. The importer uploads the EPUB first and writes `file_path` only after Storage accepts it, so a failed upload leaves a book without a file and a reader is never charged for it.
 
 The apps still ship a small static catalog in `web/src/lib/books.ts` and `android/lib/books.ts`. It is used only when the database catalog is empty or unreachable. Once `books` has rows, those rows replace it. The apps address every book by `books.slug`.
+
+## Tests
+
+Node 22 or newer. CI does not run these yet.
+
+```bash
+# Web: featured ranking, assistant, EPUB sanitizer (74 tests)
+cd web
+node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/epub-sanitize.test.ts
+
+# SQL security tests over every migration, in an in-memory Postgres (41 tests)
+cd supabase/tests && npm install && npm test
+
+# Importer helpers (9 tests)
+cd scripts/import-books && npm install && npm test
+```
+
+What each suite covers and what is not tested: [docs/testing.md](docs/testing.md).
 
 ## Web routes
 
@@ -219,7 +236,8 @@ The apps still ship a small static catalog in `web/src/lib/books.ts` and `androi
 | `/browse`, `/search`, `/books/[slug]` | Visitor or account | Catalog |
 | `/library`, `/favorites`, `/downloads`, `/profile` | Account | Shelves, history, account |
 | `/read/[slug]` | Account | Reader |
-| `/admin` and `/admin/*` | Admin | Operations |
+| `/admin` and `/admin/*` | Admin | Operations (dashboard, analytics, books, users, activity, account) |
+| `/auth/callback` | Public | Exchanges an email code for a session (password reset), then opens a same-site page |
 | `/privacy`, `/terms` | Public | Policies |
 | `/dev/states` | Development only | UI state gallery |
 
@@ -248,7 +266,7 @@ Errors share one shape:
 | `GET` / `POST /api/assistant/chats` | List or start saved chats |
 | `GET` / `DELETE /api/assistant/chats/[id]` | Read or delete one chat |
 
-Field-level detail, status codes, and example bodies are in [docs/api.md](docs/api.md). The assistant routes were added after that document; their limits live in `ai_limits` (unverified 5/day and 100/month, verified 20/day and 400/month, admin 40/day and 800/month).
+Field-level detail, status codes, and example bodies are in [docs/api.md](docs/api.md). Assistant limits live in `ai_limits` (unverified 5 a day and 100 a month, verified 20 and 400, admin 40 and 800).
 
 ## Data
 
@@ -264,16 +282,26 @@ Tables that matter day to day:
 | `collections`, `collection_items` | Named groups inside that shelf |
 | `reading_progress` | Last spine location and a 0–1 progress value |
 | `quota_limits` | Monthly download caps by tier |
+| `email_verifications` | Hashed one-time verification links |
+| `ai_limits`, `ai_requests` | Assistant caps by tier, and one metadata row per Gemini call (no message text) |
+| `ai_chats`, `ai_chat_messages` | Saved assistant chats for verified accounts |
+| `admin_audit_log` | What administrators viewed or changed |
 
-Row security limits favorites, library rows, collections, and progress to the owning account. Download rows are written only by `request_download()`, which the API calls with the secret key. The schema narrative is in [docs/database.md](docs/database.md). Later migrations after that file are the featured function and the assistant tables.
+Row security limits favorites, library rows, collections, progress, and chats to the owning account. Download rows are written only by `request_download()`, which the API calls with the secret key. Tables, functions, grants, and the migration history are in [docs/database.md](docs/database.md).
 
 ## Further reading
 
+Everything below is current unless marked historical. [docs/README.md](docs/README.md) is the full index.
+
 | Document | Subject |
 |---|---|
-| [docs/api.md](docs/api.md) | Request and response detail for the earlier routes |
-| [docs/database.md](docs/database.md) | Tables, grants, and quota rules |
-| [docs/ai-assistant.md](docs/ai-assistant.md) | Assistant design: grounding, quotas, refusals |
-| [docs/screens.md](docs/screens.md) | Screen inventory |
-| [docs/catalog-report.md](docs/catalog-report.md) | Last import report |
-| [design/tokens.md](design/tokens.md) | Color, type, and spacing tokens |
+| [docs/architecture.md](docs/architecture.md) | How the pieces fit: sessions, flows, offline, configuration, CI |
+| [docs/api.md](docs/api.md) | Every HTTP route: requests, responses, error codes |
+| [docs/database.md](docs/database.md) | Tables, functions, grants, quota rules, migration history |
+| [docs/security.md](docs/security.md) | Controls, rate limits, headers, and open items |
+| [docs/ai-assistant.md](docs/ai-assistant.md) | Assistant design as built: grounding, quotas, refusals, chats |
+| [docs/admin.md](docs/admin.md) | The admin site: access, safeguards, audit log |
+| [docs/screens.md](docs/screens.md) | Screen inventory for web and Android |
+| [docs/testing.md](docs/testing.md) | What is tested, how to run it, what is not |
+| [docs/catalog-report.md](docs/catalog-report.md) | Last import report (generated) |
+| [design/tokens.md](design/tokens.md) | Color, type, spacing, and motion tokens |
