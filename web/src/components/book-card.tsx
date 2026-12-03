@@ -61,7 +61,7 @@ export function BookCard({
   );
 
   return (
-    <div className={cn("relative min-w-0 rounded-xl", selecting && selected && "ring-2 ring-foreground")}>
+    <div className={cn("relative min-w-0 rounded-xl [container-type:inline-size]", selecting && selected && "ring-2 ring-foreground")}>
       {selecting ? (
         <button
           type="button"
@@ -92,7 +92,10 @@ export function BookCard({
           {selected ? <Check size={14} strokeWidth={2} /> : null}
         </span>
       ) : null}
-      {corner && !selecting ? <div className="absolute top-2 right-2">{corner}</div> : null}
+      {/* Bottom right of the cover (150cqw is the cover height), so the action never sits on the title. */}
+      {corner && !selecting ? (
+        <div className="absolute right-2" style={{ top: "calc(150cqw - 3rem)" }}>{corner}</div>
+      ) : null}
     </div>
   );
 }

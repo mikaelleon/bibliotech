@@ -1,6 +1,6 @@
 import { Link } from "expo-router";
 import { Check } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { BookCover } from "@/components/BookCover";
@@ -36,6 +36,7 @@ export function BookCard({
     ? `${book.title} by ${book.author}, ${book.category}`
     : `${book.title} by ${book.author}`;
   const press = usePressScale(0.98);
+  const [width, setWidth] = useState(0);
   const body = (
     <Pressable
       {...press.handlers}
@@ -66,7 +67,10 @@ export function BookCard({
   );
 
   return (
-    <View style={selected ? styles.picked : undefined}>
+    <View
+      style={selected ? styles.picked : undefined}
+      onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}
+    >
       <Animated.View style={{ transform: [{ scale: press.scale }] }}>
         {onPress ? body : (
           <Link href={{ pathname: "/book/[id]", params: { id: book.id } }} asChild>
@@ -74,7 +78,8 @@ export function BookCard({
           </Link>
         )}
       </Animated.View>
-      {corner ? <View style={styles.corner}>{corner}</View> : null}
+      {/* Bottom right of the cover (2:3), so the action never sits on the title. */}
+      {corner ? <View style={[styles.corner, { top: Math.max(8, width * 1.5 - 48) }]}>{corner}</View> : null}
     </View>
   );
 }
@@ -82,7 +87,6 @@ export function BookCard({
 const styles = StyleSheet.create({
   corner: {
     position: "absolute",
-    top: 8,
     right: 8,
   },
   mark: {

@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Skeleton } from "@/components/Skeleton";
-import { coverColors } from "@/lib/cover";
-import { displayTitle } from "@/lib/title";
+import Svg, { Path } from "react-native-svg";
+
+import { COVER_VIEWBOX, coverArt, titleSize } from "@/lib/cover";
+import { shortTitle } from "@/lib/title";
 import type { Book } from "@/lib/types";
 import { colors, font, radius } from "@/theme/tokens";
 
@@ -14,8 +16,8 @@ type BookCoverProps = {
 
 export function BookCover({ book, decorative = false }: BookCoverProps) {
   const [width, setWidth] = useState(0);
-  const palette = coverColors(book.id);
-  const title = displayTitle(book.title);
+  const scene = useMemo(() => coverArt(book), [book.id, book.title, book.category]);
+  const title = shortTitle(book.title);
   const label = `Cover of ${book.title} by ${book.author}`;
 
   return (
@@ -37,45 +39,70 @@ export function BookCover({ book, decorative = false }: BookCoverProps) {
           style={[
             styles.cover,
             {
-              backgroundColor: palette.background,
-              padding: width * 0.09,
+              backgroundColor: scene.background,
+              paddingTop: width * 0.11,
+              paddingHorizontal: width * 0.09,
+              paddingBottom: width * 0.09,
             },
           ]}
         >
-          <View
-            style={{
-              width: width * 0.18,
-              height: Math.max(1, width * 0.015),
-              backgroundColor: palette.color,
-              opacity: 0.6,
-            }}
-          />
-          <View>
+          <Svg
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            viewBox={COVER_VIEWBOX}
+            preserveAspectRatio="xMidYMid slice"
+          >
+            {scene.shapes.map((shape, index) => (
+              <Path
+                key={index}
+                d={shape.d}
+                fill={shape.fill}
+                fillRule="evenodd"
+                stroke={shape.stroke}
+                strokeWidth={shape.strokeWidth}
+                strokeLinejoin="round"
+              />
+            ))}
+          </Svg>
+          <View style={{ alignItems: "center", gap: width * 0.04 }}>
             <Text
-              numberOfLines={6}
+              numberOfLines={4}
               style={{
-                color: palette.color,
+                color: scene.ink,
                 fontFamily: font.serif,
-                fontSize: title.length > 48 ? width * 0.085 : width * 0.12,
-                lineHeight: (title.length > 48 ? width * 0.085 : width * 0.12) * 1.1,
+                fontSize: width * (titleSize(title) / 100),
+                lineHeight: width * (titleSize(title) / 100) * 1.1,
+                textAlign: "center",
               }}
             >
               {title}
             </Text>
-            <Text
-              numberOfLines={2}
-              style={{
-                marginTop: 4,
-                color: palette.color,
-                fontFamily: font.sans,
-                fontSize: width * 0.07,
-                lineHeight: width * 0.07 * 1.3,
-                letterSpacing: width * 0.07 * 0.04,
-                textTransform: "uppercase",
-              }}
-            >
-              {book.author}
-            </Text>
+            {width >= 130 ? (
+              <>
+              <View
+                style={{
+                  width: width * 0.12,
+                  height: Math.max(1, width * 0.008),
+                  backgroundColor: scene.ink,
+                  opacity: 0.55,
+                }}
+              />
+              <Text
+                numberOfLines={2}
+                style={{
+                  color: scene.ink,
+                  fontFamily: font.sans,
+                  fontSize: width * 0.056,
+                  lineHeight: width * 0.056 * 1.35,
+                  letterSpacing: width * 0.056 * 0.12,
+                  textTransform: "uppercase",
+                  textAlign: "center",
+                }}
+              >
+                {book.author}
+              </Text>
+              </>
+            ) : null}
           </View>
         </View>
       )}
@@ -95,7 +122,7 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 2 / 3,
     borderRadius: radius.cover,
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
     overflow: "hidden",
     shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 4 },
