@@ -81,7 +81,7 @@ export default async function ProfilePage() {
             </Link>
           </p>
         ) : null}
-        <LogoutButton userId={session.id} />
+        <LogoutButton />
       </div>
     </main>
   );

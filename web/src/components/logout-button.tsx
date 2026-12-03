@@ -4,10 +4,9 @@ import { useTransition } from "react";
 
 import { logoutAction } from "@/lib/actions";
 import { clearAppCache } from "@/lib/device-cache";
-import { removeAllSaved } from "@/lib/offline-books";
 
 /** Clears this account's offline books and the cached shell, then ends the session. */
-export function LogoutButton({ userId }: { userId: string }) {
+export function LogoutButton() {
   const [pending, startTransition] = useTransition();
 
   return (
@@ -18,7 +17,7 @@ export function LogoutButton({ userId }: { userId: string }) {
       onClick={() => {
         startTransition(async () => {
           await clearAppCache();
-          await removeAllSaved(userId);
+          // Saved books stay on this device, keyed to this account, so logging back in needs no re-download.
           await logoutAction();
         });
       }}

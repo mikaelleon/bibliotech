@@ -17,7 +17,7 @@ export default async function AdminAccountPage() {
       <div className="mt-6 grid max-w-xl gap-6">
         <AccountPanel name={session.name} email={session.email} />
         <SecurityPanel />
-        <LogoutButton userId={session.id} />
+        <LogoutButton />
       </div>
     </main>
   );

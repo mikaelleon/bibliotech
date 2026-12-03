@@ -6,7 +6,6 @@ import { useTransition } from "react";
 
 import { logoutAction } from "@/lib/actions";
 import { clearAppCache } from "@/lib/device-cache";
-import { removeAllSaved } from "@/lib/offline-books";
 import { Button } from "@/components/ui/button";
 import type { Session } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
@@ -66,14 +65,14 @@ export function AccountMenu({ session, upgrade = true }: { session: Session; upg
               </DropdownMenuItem>
             </>
           )}
-          <LogoutItem userId={session.id} />
+          <LogoutItem />
         </DropdownMenuContent>
       </DropdownMenu>
     </>
   );
 }
 
-function LogoutItem({ userId }: { userId: string }) {
+function LogoutItem() {
   const [pending, startTransition] = useTransition();
 
   return (
@@ -82,7 +81,7 @@ function LogoutItem({ userId }: { userId: string }) {
       onSelect={() => {
         startTransition(async () => {
           await clearAppCache();
-          await removeAllSaved(userId);
+          // Saved books stay on this device, keyed to this account, so logging back in needs no re-download.
           await logoutAction();
         });
       }}

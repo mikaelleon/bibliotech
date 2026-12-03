@@ -88,8 +88,8 @@ Migration `20261107142501_quota_and_verification.sql`, plus web and Android chan
 
 ### Checkpoint 5 — on the device
 
-- Web: IndexedDB database `elib-offline` v2. Book files and the progress queue are keyed by `userId:bookId`. Log out deletes that account's files and the `elib-*` caches. `public/sw.js` (`elib-shell-v2`) caches same-origin successful responses for `/`, `/browse`, `/search`, and `/_next/static`. It also caches `/read/` after that page has been opened, so a reload in airplane mode can still open the reader. It does not cache `/library`, `/downloads`, `/profile`, `/admin`, `/api`, `/auth`, or `.epub`, and it ignores other sites. A reader opened for the first time while already offline falls back to `/browse`.
-- Android: `expo-file-system` `File.createDownloadTask` into `Paths.document/books/<userId>/<slug>.epub`, plus `local_books` and `progress_queue` in `expo-sqlite` (`elib.db`), both keyed by user. Log out deletes that account's files and queued positions.
+- Web: IndexedDB database `elib-offline` v2. Book files and the progress queue are keyed by `userId:bookId`. Log out keeps that account's files (keyed by user, so no other account sees them) and clears the `elib-*` page caches. Remove and Remove all on Downloads delete them. `public/sw.js` (`elib-shell-v2`) caches same-origin successful responses for `/`, `/browse`, `/search`, and `/_next/static`. It also caches `/read/` after that page has been opened, so a reload in airplane mode can still open the reader. It does not cache `/library`, `/downloads`, `/profile`, `/admin`, `/api`, `/auth`, or `.epub`, and it ignores other sites. A reader opened for the first time while already offline falls back to `/browse`.
+- Android: `expo-file-system` `File.createDownloadTask` into `Paths.document/books/<userId>/<slug>.epub`, plus `local_books` and `progress_queue` in `expo-sqlite` (`elib.db`), both keyed by user. Log out keeps that account's files and queued positions (keyed by user). Remove and Remove all on Downloads delete them.
 
 ### Checkpoint 6 — download UI
 

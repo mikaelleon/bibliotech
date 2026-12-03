@@ -93,8 +93,8 @@ The history row is written before the URL is signed. If signing fails, the book 
 
 On the device:
 
-- Web: IndexedDB database `elib-offline` (v2). Book files and a progress queue keyed by `userId:bookId`. Log out deletes that account's files and the `elib-*` caches. A browser may evict IndexedDB on its own, and the Downloads page says so.
-- Android: `expo-file-system` into `Paths.document/books/<userId>/<slug>.epub`, with `local_books` and `progress_queue` tables in `expo-sqlite` (`elib.db`), both keyed by user. Log out deletes that account's files and queued positions.
+- Web: IndexedDB database `elib-offline` (v2). Book files and a progress queue keyed by `userId:bookId`. Log out keeps that account's files (keyed by user, so no other account sees them) and clears the `elib-*` page caches. Remove and Remove all on Downloads delete them. A browser may evict IndexedDB on its own, and the Downloads page says so.
+- Android: `expo-file-system` into `Paths.document/books/<userId>/<slug>.epub`, with `local_books` and `progress_queue` tables in `expo-sqlite` (`elib.db`), both keyed by user. Log out keeps that account's files and queued positions (keyed by user). Remove and Remove all on Downloads delete them.
 
 ## Reading
 
