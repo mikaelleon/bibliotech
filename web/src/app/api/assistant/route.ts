@@ -306,6 +306,16 @@ ${shelfBlock(shelf, titles)}`;
         failed = true;
       }
 
+      // Proposed shelf changes: checked against the real catalog and shelf, and labelled from them.
+      const actions = stripper.refused || failed || clientGone ? [] : parseActions(suggest.actions, titles, shelf);
+      // The model sometimes sends only the action line. Never leave the reader with an empty bubble.
+      if (!reply.trim() && actions.length) {
+        const fallback = "I've lined that up below. Confirm to apply it.";
+        delivered = true;
+        reply = fallback;
+        send("delta", { text: fallback });
+      }
+
       // Client left or the stream broke after text started: counted as partial, never as failed.
       const status = clientGone || failed ? (delivered ? "partial" : "failed") : stripper.refused ? "refused" : "ok";
       await finish(status, model, promptTokens, outputTokens);
@@ -331,8 +341,6 @@ ${shelfBlock(shelf, titles)}`;
         const suggestions = [...new Set(suggest.suggestions)]
           .filter((item) => filterMessage(item, 60).ok)
           .slice(0, 3);
-        // Proposed shelf changes: checked against the real catalog and shelf, and labelled from them.
-        const actions = stripper.refused || failed ? [] : parseActions(suggest.actions, titles, shelf);
         if (actions.length) send("actions", { actions });
         if (suggestions.length && !failed) send("suggestions", { suggestions });
         send("done", { quota: await quota(), refused: stripper.refused });

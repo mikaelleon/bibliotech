@@ -46,6 +46,7 @@ Use slugs ${tools ? "returned by the tools" : "from the CATALOG CONTEXT"} only, 
 Style:
 - Keep answers short: under 120 words unless asked for a list. Formatting: plain sentences, book titles in *italics*, "- " bullets only for lists of three or more. No headings, tables, code or bold.
 - Reply in the user's language.
+- ALWAYS write at least one plain sentence before any ACTION or SUGGEST line; never reply with only markers.
 - ALWAYS finish every reply, including refusals, with one last line in exactly this form: ${SUGGEST_MARKER} first follow-up | second follow-up | third follow-up]]
   Give 2 or 3 short follow-up questions the user could ask next (each under 60 characters, written as the user would say them). They must be about books, authors, the catalog or their shelf, and answerable from the library, for example naming a real title or category from it. After a refusal, suggest on-topic questions. Write nothing after that line.`;
 }

@@ -116,8 +116,8 @@ export function Reader({ bookId, title }: { bookId: string; title: string }) {
               <option key={item.id} value={itemIndex}>{item.title}</option>
             ))}
           </select>
-          <button type="button" className="min-h-11 px-2" onClick={() => setSize((value) => Math.max(14, value - 2))}>A−</button>
-          <button type="button" className="min-h-11 px-2" onClick={() => setSize((value) => Math.min(28, value + 2))}>A+</button>
+          <button type="button" className="reader-control" onClick={() => setSize((value) => Math.max(14, value - 2))}>A−</button>
+          <button type="button" className="reader-control" onClick={() => setSize((value) => Math.min(28, value + 2))}>A+</button>
           <span className="text-sm text-muted-foreground">{chapters ? Math.round(((index + 1) / chapters.length) * 100) : 0}%</span>
         </div>
       ) : null}
@@ -125,8 +125,8 @@ export function Reader({ bookId, title }: { bookId: string; title: string }) {
       {chrome && !listenNote ? (
         <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-inherit px-4 py-3" onClick={(event) => event.stopPropagation()}>
           <button type="button" className="min-h-11 rounded-full bg-primary px-4 text-sm text-primary-foreground" onClick={() => (playing ? stop() : speakFrom(sentence))}>{playing ? "Pause" : "Listen"}</button>
-          <button type="button" className="min-h-11 px-2" onClick={() => { stop(); setSentence((value) => Math.max(0, value - 1)); }}>Previous sentence</button>
-          <button type="button" className="min-h-11 px-2" onClick={() => { stop(); setSentence((value) => Math.min(sentences.length - 1, value + 1)); }}>Next sentence</button>
+          <button type="button" className="reader-control" onClick={() => { stop(); setSentence((value) => Math.max(0, value - 1)); }}>Previous sentence</button>
+          <button type="button" className="reader-control" onClick={() => { stop(); setSentence((value) => Math.min(sentences.length - 1, value + 1)); }}>Next sentence</button>
           <label className="text-sm">
             Speed
             <select aria-label="Speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))} className="ml-2 min-h-11 rounded-lg border border-border bg-transparent px-2 text-inherit">
@@ -145,8 +145,8 @@ export function Reader({ bookId, title }: { bookId: string; title: string }) {
       {listenNote ? <p className="px-4 pb-6 text-sm text-muted-foreground">{listenNote}</p> : null}
       {chrome ? (
         <div className="flex justify-between px-4 pb-8" onClick={(event) => event.stopPropagation()}>
-          <button type="button" className="min-h-11" disabled={index === 0} onClick={() => { stop(); setIndex((value) => value - 1); }}>Previous</button>
-          <button type="button" className="min-h-11" disabled={!chapters || index >= chapters.length - 1} onClick={() => { stop(); setIndex((value) => value + 1); }}>Next</button>
+          <button type="button" className="reader-control" disabled={index === 0} onClick={() => { stop(); setIndex((value) => value - 1); }}>Previous</button>
+          <button type="button" className="reader-control" disabled={!chapters || index >= chapters.length - 1} onClick={() => { stop(); setIndex((value) => value + 1); }}>Next</button>
         </div>
       ) : null}
     </main>
