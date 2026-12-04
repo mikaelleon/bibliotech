@@ -1,4 +1,18 @@
 import { useRouter } from "expo-router";
+import {
+  Baby,
+  BookOpen,
+  Briefcase,
+  Cpu,
+  Feather,
+  FlaskConical,
+  GraduationCap,
+  Hourglass,
+  Landmark,
+  LayoutGrid,
+  Lightbulb,
+  type LucideIcon,
+} from "lucide-react-native";
 import { Animated, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
 import { usePressScale } from "@/hooks/use-press-scale";
@@ -7,6 +21,20 @@ import { colors, font, radius } from "@/theme/tokens";
 
 type CategoryFilterProps = {
   selected?: string;
+};
+
+const ICONS: Record<string, LucideIcon> = {
+  All: LayoutGrid,
+  Fiction: BookOpen,
+  Classics: Landmark,
+  Philosophy: Lightbulb,
+  History: Hourglass,
+  Science: FlaskConical,
+  Technology: Cpu,
+  Business: Briefcase,
+  Poetry: Feather,
+  Children: Baby,
+  Education: GraduationCap,
 };
 
 export function CategoryFilter({ selected }: CategoryFilterProps) {
@@ -39,6 +67,7 @@ export function CategoryFilter({ selected }: CategoryFilterProps) {
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const press = usePressScale();
+  const Icon = ICONS[label] ?? BookOpen;
   return (
     <Animated.View style={{ transform: [{ scale: press.scale }] }}>
       <Pressable
@@ -49,7 +78,8 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
         onPress={onPress}
         style={[styles.chip, on && styles.chipOn]}
       >
-        <Text style={[styles.label, on && styles.labelOn]}>{label}</Text>
+        <Icon size={20} strokeWidth={1.5} color={on ? colors.onPrimary : colors.ink} />
+        {on ? <Text style={[styles.label, styles.labelOn]}>{label}</Text> : null}
       </Pressable>
     </Animated.View>
   );
@@ -59,6 +89,8 @@ const styles = StyleSheet.create({
   scroller: {
     marginHorizontal: -16,
     marginTop: 24,
+    marginBottom: 24,
+    flexGrow: 0,
   },
   row: {
     gap: 8,
@@ -66,7 +98,10 @@ const styles = StyleSheet.create({
   },
   chip: {
     minHeight: 44,
-    paddingHorizontal: 16,
+    minWidth: 44,
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 12,
     borderRadius: radius.panel,
     backgroundColor: colors.surface,
     alignItems: "center",
