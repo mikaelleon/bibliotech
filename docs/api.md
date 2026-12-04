@@ -231,7 +231,7 @@ On success the response is `text/event-stream` (`Cache-Control: no-store, no-tra
 |---|---|---|
 | `meta` | `{ "quota": { ... } }` | First. Usage so the panel can show what is left |
 | `delta` | `{ "text": "..." }` | Many. Append to the reply |
-| `status` | `{ "text": "Searching the library…" }` | Uncommitted tool mode only. Sent while the server looks something up, before the text arrives. Clients that ignore unknown events are unaffected |
+| `status` | `{ "text": "Searching the library…" }` | Tool mode only. Sent while the server looks something up, before the text arrives. Clients that ignore unknown events are unaffected |
 | `chat` | `{ "id": "...", "title": "..." }` | Only when the exchange was saved |
 | `error` | `{ "code": "stream_error", "message": "..." }` | The stream broke after text started |
 | `actions` | `{ "actions": [ ... ] }` | Up to three proposed shelf changes, already checked. Absent when none |
@@ -317,6 +317,6 @@ Deletes one chat and its messages. Returns `{ "ok": true }`. `404 chat_not_found
 
 These live beside the routes above and are easy to mistake for part of it:
 
-- `/auth/callback` exchanges a Supabase email code (password reset) for a session, then opens a same-site `next`.
+- `/auth/callback` exchanges a Supabase email code (PKCE) or `token_hash` (link opened in another browser) for a session, then opens a same-site `next`. A reset link also sets the short-lived `elib_recovery` cookie. A dead reset link lands on `/forgot-password?expired=1`.
 - `/guest` starts the visitor session (`elib_visitor` cookie).
 - The `/api/*` prefix is never redirected to Log in by the proxy. Each handler answers 401 itself.

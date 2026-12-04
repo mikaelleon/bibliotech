@@ -118,7 +118,7 @@ Administrators use a separate shell (Dashboard, Analytics, Books, Users, plus Ac
 
 ## Assistant
 
-A single route streams a Gemini answer. Quota and rate counters live in Postgres. The prompt carries the catalog and the caller's own shelf, and the model can only propose shelf changes that the reader confirms. See [ai-assistant.md](ai-assistant.md).
+A single route streams a Gemini answer. Quota and rate counters live in Postgres. The prompt carries the caller's own shelf and either the catalog or, in the default tool mode, a short overview plus read-only lookup tools. The model can only propose shelf changes that the reader confirms. See [ai-assistant.md](ai-assistant.md).
 
 ## Configuration
 

@@ -4,7 +4,7 @@ What is tested, how to run it, and what is not covered. Last run: 4 December 202
 
 | Suite | Where | Tests | Runs in CI |
 |---|---|---|---|
-| Web unit tests | `web/src/lib/` | 74 committed | No |
+| Web unit tests | `web/src/lib/` | 83 | No |
 | SQL security tests | `supabase/tests/` | 41 | No |
 | Importer unit tests | `scripts/import-books/lib.test.mjs` | 9 | No |
 | Lint | `web` and `android` | | Yes |
@@ -20,7 +20,7 @@ Node 22 (the version CI uses) runs TypeScript test files directly with type stri
 ```bash
 # Web: featured ranking, assistant, EPUB sanitizer
 cd web
-node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/epub-sanitize.test.ts
+node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/assistant/tools.test.ts src/lib/epub-sanitize.test.ts
 
 # SQL: every migration in an in-memory Postgres (PGlite), no Docker or Supabase project
 cd supabase/tests
@@ -35,12 +35,12 @@ npm test
 
 ## Web unit tests
 
-The count is for committed tests, all passing. The working tree also holds a new `assistant/tools.test.ts` (9 tests) for the uncommitted assistant tool mode. On 4 December 2026 one of them, "passes filters through and refuses an empty search", fails. It belongs to that unfinished change and is not part of the committed total.
 
 | File | Covers |
 |---|---|
 | `featured.test.ts` | `rankFeatured`: only known literature in recognition order when nothing has been used, downloads, favorites, and library adds raising a book and letting a used book join, and keeping one edition when two titles name the same work |
 | `assistant/assistant.test.ts` | `normalizeModelId`, the local filter (injection phrases, code, links, length) and a list of real book questions that must pass, `clampHistory`, `RefusalStripper`, `catalogBlock` (marker and tag stripping), `selectRelevant`, `TailStripper` including split markers and a cut-off block, `parseActions` (unknown slugs, no-ops, the three-action cap, collection names), `shelfBlock`, chat helpers |
+| `assistant/tools.test.ts` | Tool mode: declarations match the runner, `search_books` finds by theme and flags shelf status, filters pass through and an empty search is refused, action markers in catalog text are stripped, `get_book_details` and `compare_books`, storage failure never throws, search terms stay free of filter syntax, ranking weighs title and author above summary |
 | `epub-sanitize.test.ts` | A list of attack strings and random combinations of markup fragments stay inert. Real content survives: headings, emphasis, lists, tables, entities, safe links (external ones opened apart from the app), inline raster images. Tags are balanced, only an XHTML chapter's body is rendered, and relative links are dropped |
 
 ## SQL security tests

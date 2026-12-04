@@ -21,7 +21,7 @@ Needs `web/.env.local`. The variables are listed in the root README and in [arch
 Tests have no npm script. From this folder:
 
 ```bash
-node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/epub-sanitize.test.ts
+node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/assistant/tools.test.ts src/lib/epub-sanitize.test.ts
 ```
 
 ## Layout

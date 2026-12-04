@@ -22,7 +22,8 @@ Never put the secret key or the Gemini key in `android/.env`, in a `NEXT_PUBLIC_
 - Sessions are verified with `getClaims()` on every request (proxy, `getSession()`, `requestUser()`), never with the unverified `getSession()` call.
 - Cookies: Supabase sets the auth cookies. The app's own cookies (`elib_visitor`, `elib_short`) are `httpOnly`, `sameSite=lax`, `secure` in production.
 - Email verification links are 32 random bytes, stored only as a SHA-256 hash, valid 24 hours, usable once. Using one is a single transaction (`verify_email_token`). A changed email voids open links and clears the verified flag. The verify route sends `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
-- Password reset returns the same answer whether or not the account exists. Login says "Incorrect email or password" for both an unknown email and a wrong password.
+- Password reset: the emailed link signs the user in through `/auth/callback`, which sets `elib_recovery` (15 minutes). Only a session with that cookie may set a new password without the old one. Submitting a new password signs out every session, this one included.
+- The reset request form returns the same answer whether or not the account exists. Login says "Incorrect email or password" for both an unknown email and a wrong password.
 - `next` redirects accept only same-site paths (`safeNext` rejects `//host`, `/\host`, and absolute URLs).
 - Links in emails are built from `APP_URL`, never from the `Host` header in production, so a forged header cannot poison them.
 - Disposable email domains are refused at sign-up on web (server side) and Android (client side only).
@@ -38,6 +39,7 @@ All of these live in process memory (`web/src/lib/rate-limit.ts`), except the ve
 | Wrong passwords from one IP | 20 in 15 minutes |
 | Sign-ups from one IP | 10 an hour |
 | Password-reset requests | 5 in 15 minutes |
+| New-password submits from one recovery session | 10 in 15 minutes |
 | Download links | 30 a minute per account, 60 a minute per IP |
 | Verification emails | 1 per 60 seconds and 5 per day per account (database), 20 an hour per IP (memory) |
 | Assistant | Per user, per IP, and global (database). See [ai-assistant.md](ai-assistant.md#quotas) |
@@ -100,5 +102,6 @@ EPUB chapters go through `sanitizeChapterHtml()`: tag and attribute allowlists, 
 | Signed download URLs live 60 seconds | They cannot be revoked once issued |
 | Retention is manual | `purge_old_ai_chats()` and `purge_old_ai_requests()` are not scheduled |
 | Privacy page | It does not yet mention the assistant, stored chats, or Gemini |
+| `/admin-preview` is temporary | `web/src/app/admin-preview/page.tsx` renders admin components with fake data for mobile layout checks and says "Delete after use". It is behind the sign-in redirect but not the admin check, and `/dev` is the only prefix hidden in production. Delete it before deploying |
 | `web/.env.example` is not tracked | `.env*` in `web/.gitignore` also matches the example file. Use the table in [architecture.md](architecture.md#configuration) |
 | No automated auth, quota, or admin-flow tests above the SQL layer | The SQL suite covers boundaries. End-to-end flows are checked by hand |

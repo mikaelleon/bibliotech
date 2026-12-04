@@ -2,7 +2,7 @@
 
 The reading assistant answers questions about books, authors, and this library's catalog, and can propose changes to the reader's own shelf. It is built into both apps (web `web/src/components/ai-assistant.tsx`, Android `android/components/AIAssistant.tsx`). Both call `POST /api/assistant`. Only the web server holds `GEMINI_API_KEY`.
 
-This page describes the committed code, plus one change that is in the working tree and not committed yet: [tool calling](#tool-mode-uncommitted). Where the two differ, the text says so. The wire contract (events and error codes) is in [api.md](api.md#assistant). The tables and functions are in [database.md](database.md#assistant).
+This page describes what is built, including [tool calling](#tool-mode), which is on by default. The wire contract (events and error codes) is in [api.md](api.md#assistant). The tables and functions are in [database.md](database.md#assistant).
 
 The assistant runs on the Gemini API free tier, so the design protects one small shared quota while staying fair between users.
 
@@ -13,7 +13,7 @@ The assistant runs on the Gemini API free tier, so the design protects one small
 | Scope | Books, authors, categories, recommendations, comparisons, the catalog, and the reader's own shelf. Everything else is refused |
 | Who | Signed-in accounts. Visitors ("Continue as guest") see a log-in prompt. Neither app shows the panel to administrators, though `ai_limits` has an `admin` tier (40 a day), so the server would accept them |
 | Model | `GEMINI_MODEL`, with `GEMINI_FALLBACK_MODEL` tried once before any text has streamed |
-| Calls per question | Committed: one. The catalog goes in the prompt. With tool mode (uncommitted, on by default): one plus up to `AI_MAX_TOOL_ROUNDS` more |
+| Calls per question | Tool mode (default): one plus up to `AI_MAX_TOOL_ROUNDS` more. With `AI_TOOLS=off`: exactly one, with the catalog in the prompt |
 | Restriction layers | Local pre-filter, system prompt, catalog grounding. No classifier call |
 | Counters | Postgres, not memory, so they survive restarts and serverless hosts |
 | Streaming | Server-sent events. Android uses `fetch` from `expo/fetch`, because React Native's global `fetch` buffers the whole answer |
@@ -76,6 +76,8 @@ Gemini call settings (`lib/assistant/gemini.ts`): `streamGenerateContent`, tempe
 
 ## Grounding
 
+This section describes one-call mode (`AI_TOOLS=off`). In the default [tool mode](#tool-mode) the catalog block is replaced by a short overview and lookups. The shelf block is the same.
+
 The prompt carries two data blocks, catalog first so it forms a stable prefix for implicit caching:
 
 - `<catalog_context>`: one line per book: slug, title, author, category, published, language, and the short summary (trimmed to 220 characters). While the catalog is at most `AI_CATALOG_FULL_MAX` (150) books, the whole list goes in. Above that, `selectRelevant()` keeps the best keyword matches (title and author weigh most, up to 10), plus any book on the reader's shelf so a shelf change can always name it.
@@ -87,9 +89,7 @@ Both blocks say their contents are data, not instructions. Tags and the assistan
 
 The catalog has no page counts or reading times. The prompt tells the assistant to say the library does not list that, rather than guess. Suggestion chips avoid promising it. The assistant cannot answer "what is featured": it does not see the Featured ranking.
 
-## Tool mode (uncommitted)
-
-> **Status.** This is in the working tree as of 4 December 2026 (`route.ts`, `prompt.ts`, `gemini.ts`, `config.ts`, and the new `tools.ts`, `tools-db.ts`, `tools.test.ts`). It is not in a commit, its own test file has a failing test, and the author has not confirmed the behavior. Treat this section as a description of the draft, and rewrite it when the change lands or is dropped.
+## Tool mode
 
 Instead of sending the catalog, the prompt carries a short `<library_overview>` (book count and categories with counts) and the model looks books up through four read-only tools. It is on by default. `AI_TOOLS=off` (or `0`, `false`, `no`) restores the one-call mode above.
 
@@ -185,8 +185,8 @@ Server only, in `web/.env.local`:
 | `AI_MAX_OUTPUT_TOKENS` | 600 | Answer length cap |
 | `AI_BURST_SECONDS` | 3 | Minimum gap between questions |
 | `AI_CATALOG_FULL_MAX` | 150 | Largest catalog sent whole (one-call mode only) |
-| `AI_TOOLS` | on | Uncommitted. `off`, `0`, `false`, or `no` turns tool calling off |
-| `AI_MAX_TOOL_ROUNDS` | 3 | Uncommitted. Extra Gemini rounds a question may use for tool calls |
+| `AI_TOOLS` | on | `off`, `0`, `false`, or `no` turns tool calling off |
+| `AI_MAX_TOOL_ROUNDS` | 3 | Extra Gemini rounds a question may use for tool calls |
 
 `node test-gemini.mjs` (repository root) lists the models that support `generateContent`. `node test-gemini.mjs <model-id>` sends one test prompt. Use it to confirm exact model ids instead of guessing.
 
