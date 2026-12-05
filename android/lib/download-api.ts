@@ -1,4 +1,5 @@
 import { apiBase } from "@/lib/api";
+import { deviceId } from "@/lib/device-id";
 import { dropQueuedReading, queuedReading, queuedReadings, queueReading } from "@/lib/local-books";
 import { supabase } from "@/lib/supabase";
 
@@ -22,7 +23,9 @@ export type DownloadResponse = {
 
 export async function requestDownload(bookId: string, confirmRepeat: boolean): Promise<{ status: number; body: DownloadResponse }> {
   const token = await accessToken();
-  if (!token) return { status: 401, body: { error: { code: "UNAUTHENTICATED", message: "Log in to download a book." } } };
+  // Without an account, a guest is identified by this device. The server counts their downloads against it.
+  const device = token ? null : await deviceId();
+  if (!token && !device) return { status: 401, body: { error: { code: "UNAUTHENTICATED", message: "Log in to download a book." } } };
   const api = apiBase();
   if (!api) {
     return { status: 0, body: { error: { code: "NO_API_URL", message: "This device can't reach the library server." } } };
@@ -30,7 +33,9 @@ export async function requestDownload(bookId: string, confirmRepeat: boolean): P
   try {
     const response = await fetch(`${api}/api/books/${bookId}/download`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: token
+        ? { authorization: `Bearer ${token}`, "content-type": "application/json" }
+        : { "x-device-id": device ?? "", "content-type": "application/json" },
       body: JSON.stringify({ deviceLabel: "Android", confirmRepeat }),
     });
     const body = (await response.json()) as DownloadResponse;

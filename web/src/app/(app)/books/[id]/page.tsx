@@ -10,6 +10,7 @@ import { DownloadBook } from "@/components/download-book";
 import { DefinitionList } from "@/components/definition-list";
 import { listCatalog } from "@/lib/catalog";
 import { relatedBooks } from "@/lib/books";
+import { guestStatus } from "@/lib/guest-downloads";
 import { getSession } from "@/lib/session";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +26,8 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
   if (!book) notFound();
   const session = await getSession();
   const reader = session.kind === "user" && session.role !== "admin";
+  const visitor = session.kind === "guest";
+  const guest = visitor ? await guestStatus() : null;
 
   const more = relatedBooks(book, catalog);
 
@@ -75,12 +78,13 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
               fileSize={book.fileSize}
               attribution={book.attribution}
               sourceName={book.sourceName}
-              canDownload={reader}
+              canDownload={reader || visitor}
+              guest={visitor}
               admin={session.kind === "user" && session.role === "admin"}
-              used={reader ? session.downloadsUsed : 0}
-              limit={reader ? session.downloadLimit : 0}
+              used={reader ? session.downloadsUsed : (guest?.used ?? 0)}
+              limit={reader ? session.downloadLimit : guest ? guest.limit : 0}
               verified={reader ? session.verified : false}
-              resetsAt={reader ? session.resetsAt : null}
+              resetsAt={reader ? session.resetsAt : (guest?.resetsAt ?? null)}
             />
           </div>
         </div>

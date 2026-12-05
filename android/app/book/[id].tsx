@@ -17,6 +17,7 @@ import { FadeIn } from "@/components/FadeIn";
 import { TabBar } from "@/components/TabBar";
 import { getBook } from "@/lib/books";
 import { useCatalogBooks } from "@/lib/catalog";
+import { GUEST_LIMIT } from "@/lib/quota";
 import { useSession } from "@/lib/session";
 import { colors, font } from "@/theme/tokens";
 import * as Linking from "expo-linking";
@@ -118,9 +119,10 @@ function BookBody({ id }: { id: string }) {
           author={book.author}
           category={book.category}
           hasFile={book.hasFile}
-          canDownload={session.kind === "user" && session.role !== "admin"}
+          canDownload={(session.kind === "user" && session.role !== "admin") || session.kind === "guest"}
+          guest={session.kind === "guest"}
           verified={session.kind === "user" ? session.verified : false}
-          limit={session.kind === "user" ? session.downloadLimit : 0}
+          limit={session.kind === "user" ? session.downloadLimit : session.kind === "guest" ? GUEST_LIMIT : 0}
           resetsAt={session.kind === "user" ? session.resetsAt : null}
         />
       </FadeIn>

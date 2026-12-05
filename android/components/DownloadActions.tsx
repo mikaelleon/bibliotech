@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Directory, File } from "expo-file-system";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 
@@ -16,6 +17,8 @@ type Props = {
   category: string;
   hasFile?: boolean;
   canDownload: boolean;
+  /** "Continue as guest": the file is saved to a folder the visitor picks, with no library. */
+  guest?: boolean;
   verified: boolean;
   limit: number;
   resetsAt: string | null;
@@ -31,6 +34,49 @@ export function DownloadActions(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [repeatOn, setRepeatOn] = useState<string | null>(null);
   const [quotaOn, setQuotaOn] = useState(false);
+  const [signUpOn, setSignUpOn] = useState(false);
+  const [guestUsed, setGuestUsed] = useState<number | null>(null);
+
+  /** Guest: pick a folder first (so cancelling costs nothing), count the download, then save into it. */
+  async function startGuest() {
+    setError(null);
+    let folder: Directory;
+    try {
+      folder = await Directory.pickDirectoryAsync();
+    } catch {
+      return;
+    }
+    setWorking(true);
+    setFraction(0.05);
+    const { status, body } = await requestDownload(props.bookId, false);
+    if (status === 403 && body.error?.code === "QUOTA_EXCEEDED") {
+      setWorking(false);
+      setGuestUsed(body.used ?? props.limit);
+      setQuotaOn(true);
+      return;
+    }
+    if (!body.url) {
+      setWorking(false);
+      setError(body.error?.message ?? "The download didn't start.");
+      return;
+    }
+    let target: File | null = null;
+    try {
+      target = folder.createFile(`${props.bookId}.epub`, "application/epub+zip");
+      await File.createDownloadTask(body.url, target, {
+        onProgress({ bytesWritten, totalBytes }) {
+          setFraction(totalBytes > 0 ? bytesWritten / totalBytes : 0);
+        },
+      }).downloadAsync();
+      if (typeof body.used === "number") setGuestUsed(body.used);
+      setWorking(false);
+      setSignUpOn(true);
+    } catch (cause) {
+      if (target?.exists) target.delete();
+      setWorking(false);
+      setError(cause instanceof Error ? cause.message : "Saving the file failed. Try again. It won't use another download.");
+    }
+  }
 
   async function start(confirmRepeat: boolean) {
     setWorking(true);
@@ -78,6 +124,47 @@ export function DownloadActions(props: Props) {
 
   if (!props.canDownload) return null;
   if (!props.hasFile) return <Text style={styles.note}>This book has no file yet.</Text>;
+
+  if (props.guest) {
+    const note = guestUsed === null
+      ? `Guests can download ${props.limit} books on this device.`
+      : `${guestUsed} of ${props.limit} guest downloads used on this device.`;
+    return (
+      <View style={styles.wrap}>
+        <Text style={styles.note}>{note}</Text>
+        <Button label={working ? "Downloading" : "Download"} disabled={working} onPress={() => void startGuest()} />
+        {working ? (
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${Math.round(fraction * 100)}%` }]} />
+          </View>
+        ) : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Modal visible={signUpOn} transparent animationType="fade" onRequestClose={() => setSignUpOn(false)}>
+          <View style={styles.scrim}>
+            <View style={styles.card}>
+              <Text style={styles.title}>Your book was saved</Text>
+              <Text style={styles.body}>
+                {"It's in the folder you picked. As a guest you have no library, so nothing is kept for you here. Create a free account to save your downloads to a library that syncs and is there whenever you sign in."}
+              </Text>
+              <Button label="Create an account" onPress={() => { setSignUpOn(false); router.push("/register" as Href); }} />
+              <Button label="Log in" variant="outline" onPress={() => { setSignUpOn(false); router.push("/login" as Href); }} />
+              <Button label="Not now" variant="outline" onPress={() => setSignUpOn(false)} />
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={quotaOn} transparent animationType="fade" onRequestClose={() => setQuotaOn(false)}>
+          <View style={styles.scrim}>
+            <View style={styles.card}>
+              <Text style={styles.title}>{`You've used your ${props.limit} guest downloads`}</Text>
+              <Text style={styles.body}>Create a free account to get 10 downloads a month, and a library that syncs.</Text>
+              <Button label="Create an account" onPress={() => { setQuotaOn(false); router.push("/register" as Href); }} />
+              <Button label="Log in" variant="outline" onPress={() => { setQuotaOn(false); router.push("/login" as Href); }} />
+            </View>
+          </View>
+        </Modal>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.wrap}>

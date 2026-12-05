@@ -58,7 +58,7 @@ The caller's account and current download period.
 }
 ```
 
-`tier` is `guest` (email not verified), `registered` (verified), or `admin`. Here "guest" is the database tier name for an unverified account. It is not the "Continue as guest" visitor session, which has no account and cannot call this route.
+`tier` is `guest` (email not verified), `registered` (verified), or `admin`. Here "guest" is the database tier name for an unverified account. It is not the "Continue as guest" visitor session. A visitor can call this route without an account by sending `X-Device-Id` instead of a token. The web app uses a random id kept in localStorage and mirrored to the `elib_device` cookie for a year; the Android app uses the Android ID. The server hashes it (SHA-256), and `request_guest_download()` counts new books per device in the `guest_downloads` table, in a monthly window that starts at the device's first download, with the limit read from `quota_limits` (`guest`). Re-downloading a book the device already has is free. The response is `{ url, expiresIn, used, limit, repeat, guest: true }`. A sixth new book returns 403 `QUOTA_EXCEEDED` with `tier: "visitor"`, `used`, `limit` and `resetsAt`. A browser has no hardware id, so clearing both localStorage and cookies resets a web visitor.
 
 | Status | Code | When |
 |---|---|---|

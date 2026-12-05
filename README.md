@@ -18,7 +18,7 @@ Status of the project brief. Reference for the interface: [z-library.sk](https:/
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | 1 | At least 200 unique books on both platforms | Done | 209 books imported ([catalog report](docs/catalog-report.md)). Web and Android read the same catalog |
-| 2 | Guest Mode, maximum 5 book downloads | Partial | The Guest tier is an unverified account with 5 downloads a month. The "Continue as guest" visitor session cannot download |
+| 2 | Guest Mode, maximum 5 book downloads | Done | "Continue as guest" visitors download up to 5 books straight to their device, with no library, then see a prompt to create an account. Both clients send a device id (web: random id in localStorage plus a cookie; Android: the Android ID), stored hashed in `guest_downloads`, so the limit follows the device. Clearing both web stores resets a browser, and a modified client can invent ids; Play Integrity would close that |
 | 3 | Registered User Mode, maximum 10 book downloads | Done | Verified account, 10 new books a month, enforced in `request_download()` |
 | 4 | Secure registration, login, and logout | Done | Supabase Auth, email verification, password reset, on web and Android |
 | 5 | Search and filtering by title, author, and category | Done | `/search`, `/browse`, suggestions, category filter |

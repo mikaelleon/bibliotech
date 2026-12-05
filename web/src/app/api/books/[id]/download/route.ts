@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 
 import { apiError, apiJson } from "@/lib/api-response";
+import { hashDevice } from "@/lib/guest-downloads";
 import { clientIp, hit, limits, waitMessage, blockedFor } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requestUser } from "@/lib/supabase/request";
@@ -19,14 +20,15 @@ type BookRow = { id: string; slug: string; file_path: string | null };
 /** POST /api/books/:id/download — :id is the book slug. */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await requestUser(request);
-  if (!user) return apiError(401, "UNAUTHENTICATED", "Log in to download a book.");
+  const device = user ? null : hashDevice(request.headers.get("x-device-id"));
+  if (!user && !device) return apiError(401, "UNAUTHENTICATED", "Log in or continue as a guest to download a book.");
 
   const ip = await clientIp();
   const ipWait = blockedFor(`download:ip:${ip}`, limits.downloadIp);
-  const userWait = blockedFor(`download:user:${user.id}`, limits.downloadUser);
+  const userWait = user ? blockedFor(`download:user:${user.id}`, limits.downloadUser) : 0;
   if (ipWait || userWait) return apiError(429, "RATE_LIMITED", waitMessage(Math.max(ipWait, userWait)));
   hit(`download:ip:${ip}`, limits.downloadIp);
-  hit(`download:user:${user.id}`, limits.downloadUser);
+  if (user) hit(`download:user:${user.id}`, limits.downloadUser);
 
   const { id } = await context.params;
   let body: { deviceLabel?: unknown; confirmRepeat?: unknown } = {};
@@ -48,6 +50,30 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const row = book as BookRow | null;
   if (!row) return apiError(404, "BOOK_NOT_FOUND", "That book isn't in the catalog.");
   if (!row.file_path) return apiError(404, "BOOK_NOT_AVAILABLE", "This book has no file yet.");
+
+  if (device) {
+    // Visitor without an account (web or Android): the limit follows the device, so it still applies after they leave and return.
+    const { data: guest, error: guestError } = await admin.rpc("request_guest_download", { p_device: device, p_book: row.id });
+    if (guestError || !guest) return apiError(500, "DOWNLOAD_FAILED", "We couldn't record the download.");
+    const result = guest as DownloadResult;
+    if (result.status === "quota_exceeded") {
+      return apiError(403, "QUOTA_EXCEEDED", "You've used your 5 guest downloads.", {
+        used: result.used ?? null,
+        limit: result.limit ?? null,
+        tier: "visitor",
+        resetsAt: result.resetsAt ?? null,
+      });
+    }
+    if (result.status === "not_available") return apiError(404, "BOOK_NOT_AVAILABLE", "This book has no file yet.");
+    if (result.status !== "ok" && result.status !== "repeat_ok") return apiError(500, "DOWNLOAD_FAILED", "We couldn't record the download.");
+    const file = await admin.storage.from("books").createSignedUrl(row.file_path, 60);
+    if (file.error || !file.data?.signedUrl) {
+      return apiError(500, "FILE_UNAVAILABLE", "The download was counted. Saving the file failed. Try again. It won't use another download.");
+    }
+    return apiJson({ url: file.data.signedUrl, expiresIn: 60, used: result.used ?? null, limit: result.limit ?? null, repeat: result.status === "repeat_ok", guest: true });
+  }
+
+  if (!user) return apiError(500, "DOWNLOAD_FAILED", "We couldn't record the download.");
 
   const { data, error } = await admin.rpc("request_download", {
     p_user: user.id,
