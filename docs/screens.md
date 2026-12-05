@@ -15,7 +15,7 @@ Every screen, who can open it, where it lives, and the states it handles. Roles 
 | Continue as guest | Anyone | `/guest` (redirect) | Continue button on the sign-in screen | |
 | Browse | Visitor, reader | `/browse` | Browse tab | Featured shelf, category filter, skeleton, empty category, retry |
 | Search | Visitor, reader | `/search` | `search` | Suggestions, skeleton, no matches, retry |
-| Book detail | Visitor, reader | `/books/[slug]` | `book/[id]` | Missing book, no file, Download and Save (with quota dialog, repeat confirmation, progress, retry), Read and Remove from device once saved |
+| Book detail | Visitor, reader | `/books/[slug]` | `book/[id]` | Missing book, no file, Download and Save (with quota dialog, repeat confirmation, progress, retry), Read and Remove from device once saved. Visitors: Download to the device, count of 5, sign-up prompt after, limit dialog |
 | Read | Reader | `/read/[id]` | `read/[id]` | Contents, type size, themes, percent, Listen. Not on the device: back to the book page |
 | My Library | Reader. Visitors see a locked panel | `/library` | Library tab | Collections, "On this device", empty shelf |
 | Favorites | Reader. Visitors see a locked panel | `/favorites` | Favorites tab | Empty, toast on failure, Undo |
@@ -61,7 +61,7 @@ Details: [admin.md](admin.md).
 
 - Administrators do not browse, download, or rate. Reader routes redirect them to `/admin`.
 - A visitor can open Log in and Register, so a visitor session can become an account.
-- Visitors can open `/browse`, `/search`, and book pages. They cannot download, keep shelves, read, or ask the assistant.
+- Visitors can open `/browse`, `/search`, and book pages. They can download up to 5 books per device (see [architecture](architecture.md#visitor-download-flow)); the file goes to the device and a prompt suggests creating an account to keep downloads in a synced library. They cannot keep shelves, read in the app, or ask the assistant.
 - The downloads chart lives on Analytics. With no rows it reads "No downloads yet. They will appear here as readers download books." `/admin/downloads` redirects there.
 - Email confirmation on the Supabase project is off, so registering signs the reader in at once. Verification is optional and raises the download limit from 5 to 10.
 - Counts and limits on screen come from the database. Sign-up copy and the email say "5" and "10" as words.

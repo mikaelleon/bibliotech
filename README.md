@@ -29,7 +29,7 @@ Status of the project brief. Reference for the interface: [z-library.sk](https:/
 | 10 | Administrator dashboard on the website | Done | `/admin`: dashboard, analytics, catalog, accounts, audit log |
 | 11 | Shared database and RESTful API integration | Done | Supabase Postgres and route handlers in `web/src/app/api/` ([API docs](docs/api.md)) |
 | 12a | Cybersecurity | Partial | Row security, server-only secret key, rate limits, hashed tokens, EPUB sanitizer, security headers (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy). No Content-Security-Policy yet. Rate limits are per process ([security](docs/security.md)) |
-| 12b | Testing | Partial | 133 automated tests: web (featured ranking, assistant, EPUB sanitizer), SQL security boundaries over every migration, and the importer. No Android, end-to-end auth, quota, or admin-flow tests. CI does not run them ([testing](docs/testing.md)) |
+| 12b | Testing | Partial | 141 automated tests: web (featured ranking, assistant, EPUB sanitizer), SQL security boundaries over every migration, and the importer. No Android, end-to-end auth, quota, or admin-flow tests. CI does not run them ([testing](docs/testing.md)) |
 | 12c | Cloud deployment (Wasmer) | Not done | No Wasmer configuration yet |
 | 12d | DevOps (CI/CD) | Partial | GitHub Actions runs lint and the web build on every push to `main` and every pull request, and lints Android. No tests in CI, no deploy step |
 
@@ -216,7 +216,7 @@ Node 22 or newer. CI does not run these yet.
 cd web
 node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/assistant/tools.test.ts src/lib/epub-sanitize.test.ts
 
-# SQL security tests over every migration, in an in-memory Postgres (41 tests)
+# SQL security tests over every migration, in an in-memory Postgres (49 tests)
 cd supabase/tests && npm install && npm test
 
 # Importer helpers (9 tests)

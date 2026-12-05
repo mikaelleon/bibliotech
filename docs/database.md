@@ -83,6 +83,12 @@ One row per (account, book). Deleting an account sets `user_id` to null (`on del
 
 `request_download()` is the only writer.
 
+| Table | Columns | Who can read and write |
+|---|---|---|
+| `guest_downloads` | `device_hash` (SHA-256 of the device id, 64 hex characters), `book_id`, `first_downloaded_at`, `last_downloaded_at`, `times_downloaded`. Primary key (`device_hash`, `book_id`) | None. All client grants revoked, `service_role` only |
+
+One row per (device, book) for a visitor with no account. The raw device id is never stored. Only `request_guest_download()` writes it.
+
 ### Assistant
 
 | Table | Holds | Client access |
@@ -109,6 +115,8 @@ One row per (account, book). Deleting an account sets `user_id` to null (`on del
 | `quota_status(uid)` | `{ tier, used, limit, periodStart, resetsAt }`. `used` is books first downloaded in the current period | `service_role` |
 | `my_quota()` | `quota_status` for `auth.uid()`. Never takes an id | `authenticated` |
 | `request_download(user, book, device, confirm_repeat)` | The only writer of `downloads`. Takes a per-user advisory lock. Returns a status: `forbidden`, `not_found`, `not_available`, `already_downloaded`, `repeat_ok`, `quota_exceeded`, `ok`, plus `used`, `limit`, `tier`, `resetsAt` | `service_role` |
+| `request_guest_download(device, book)` | The only writer of `guest_downloads`. Takes a per-device advisory lock. Counts new books in a monthly window that starts at the device's first download, against the `guest` limit in `quota_limits`. A book the device already has is free. Returns `ok`, `repeat_ok`, `quota_exceeded`, `not_available`, or `not_found` (malformed id), plus `used`, `limit`, `resetsAt` | `service_role` |
+| `guest_download_status(device)` | `{ used, limit, resetsAt }` for a device, zero for a new one. Lets the book page show the count before the first download | `service_role` |
 | `verify_email_token(hash)` | Checks and consumes a token in one transaction and sets `email_verified_at`. Statuses: `verified`, `already_verified`, `invalid`, `used`, `expired`, `email_changed` | `service_role` |
 | `book_engagement()` | Per slug: downloads (including repeats), favorites, library adds. Aggregates only, no account ids. Rows with no activity are left out | `anon`, `authenticated` |
 
@@ -174,6 +182,7 @@ Disable, delete, create, and password reset change `auth.users`, so they run in 
 | `20261119110000_ai_assistant.sql` | `ai_limits`, `ai_requests`, the reservation and quota functions |
 | `20261119140000_ai_chats.sql` | `ai_chats`, `ai_chat_messages`, `append_ai_chat_turn`, `purge_old_ai_chats` |
 | `20261125090000_profiles_role_guard.sql` | Drops the recursive `profiles_keep_own_role` policy, adds the `profiles_guard_role` trigger |
+| `20261126090000_guest_device_downloads.sql` | `guest_downloads`, `request_guest_download`, `guest_download_status`: the visitor download limit, kept per device |
 
 Files `001` to `003` use short numeric names from before the project adopted `supabase migration new`. They sort first and still apply in order.
 

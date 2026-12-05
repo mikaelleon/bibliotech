@@ -59,11 +59,13 @@ Four kinds of caller, from `Session` in `web/src/lib/types.ts`:
 | Kind | What it is | Can do |
 |---|---|---|
 | `none` | No session | Public pages. Everything else redirects to Log in |
-| `guest` ("visitor") | "Continue as guest": an unsigned `elib_visitor` cookie (30 days). **No account and no JWT** | Browse, search, open book pages. No shelves, downloads, or assistant |
+| `guest` ("visitor") | "Continue as guest": an unsigned `elib_visitor` cookie (30 days) on web, a local flag on Android. **No account and no JWT** | Browse, search, open book pages, and download up to 5 books straight to the device (no library). No shelves, reading, or assistant |
 | `user`, role `user` | A Supabase account | Everything a reader does. Tier is Guest (unverified) or Registered (verified) |
 | `user`, role `admin` | `profiles.role = 'admin'` | The admin site. Reader routes redirect to `/admin` |
 
-Two uses of "guest" collide. The **visitor** is the cookie session above. The **Guest tier** is a signed-up account whose email is not verified (5 downloads a month). The database and `/api/me` use `guest` for the tier. UI text says "unverified".
+A visitor's downloads are counted per **device**, not per session: web keeps a random id in localStorage and the `elib_device` cookie, Android sends the Android ID, and the server stores only a SHA-256 hash in `guest_downloads`. See [Visitor download flow](#visitor-download-flow).
+
+Two uses of "guest" collide. The **visitor** is the session above. The **Guest tier** is a signed-up account whose email is not verified (5 downloads a month). The database and `/api/me` use `guest` for the tier. UI text says "unverified".
 
 How the web resolves a session:
 
@@ -88,6 +90,20 @@ reader taps Download
   <- { url, expiresIn: 60, used, limit, repeat }
 client fetches the URL, unzips the EPUB to check it, then stores it on the device
 ```
+
+### Visitor download flow
+
+```
+visitor taps Download (web: browser saves the file; Android: picks a folder first)
+  -> POST /api/books/:slug/download   header X-Device-Id, no token
+       hashDevice()                        SHA-256 of the id, salted
+       rate limit                          60/min IP (memory)
+       rpc request_guest_download          advisory lock, 5 new books per device per month
+       storage.createSignedUrl(60 s)
+  <- { url, expiresIn: 60, used, limit, repeat, guest: true }
+```
+
+Nothing is kept for the visitor: no history row, no library, no copy in the app. After a download the app suggests creating an account. Both clients use the same table, so the limit holds across reopening the app, and across reinstalling it on Android. A browser has no hardware id, so clearing localStorage and cookies resets a web visitor, and a modified client can invent ids.
 
 The history row is written before the URL is signed. If signing fails, the book stays counted and a retry does not use another download. Removing a file from the device does not refund a download.
 

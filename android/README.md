@@ -49,7 +49,7 @@ There are no Android tests.
 
 ## Behavior worth knowing
 
-- **Visitors.** "Continue as guest" sets a local flag. It opens public screens only. No shelves, downloads, reading, or assistant.
+- **Visitors.** "Continue as guest" sets a local flag. It opens public screens, and a visitor can download up to 5 books. No shelves, in-app reading, or assistant. The visitor sends the Android ID (`lib/device-id.ts`, with a stored random id as fallback) as `X-Device-Id`, so the limit follows the device, even after reinstalling. The app asks for a save folder first (cancelling costs nothing), saves the EPUB there, then suggests creating an account. Nothing is kept in a library.
 - **Offline.** Saved books open without a network. Offline, Library lists only saved books. A reading position that fails to upload waits in `progress_queue` and is sent on the next open. Log out deletes that account's files and queue.
 - **Keep me signed in.** Off means the session is signed out on the next cold start.
 - **Downloads** go through `POST /api/books/:id/download` with `deviceLabel: "Android"`. A file is unzipped to check it before it is marked saved.

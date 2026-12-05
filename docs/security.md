@@ -50,6 +50,8 @@ The Android login throttle (`lib/users.ts`) mirrors the web thresholds but is cl
 
 - Row security is on for every table. Default `anon` and `authenticated` grants are revoked, then only what is needed is granted back ([database.md](database.md#who-can-do-what)).
 - Only `request_download()` writes `downloads`, and only the server can call it. A reader cannot forge a download row or raise their own limit.
+- Visitor downloads: only `request_guest_download()` writes `guest_downloads`, and only the server can call it. The device id is stored as a salted SHA-256 hash. The limit is a deterrent, not a guarantee: the id is client-supplied, so a modified client or cleared browser storage gets a fresh count. Play Integrity attestation on Android would close most of that. The per-address rate limit is the backstop.
+- `elib_device` (web) is a client-readable cookie holding a random id with no meaning outside this table. It is not a session.
 - Role changes are blocked two ways: no `UPDATE` privilege on `profiles.role` for API roles, and the `profiles_guard_role` trigger. `email_verified_at` has the same column revoke.
 - Every `security definer` function sets `search_path = ''`. No public function builds dynamic SQL with `EXECUTE`. Both facts are asserted by tests.
 - Admin search escapes `%`, `_`, and `\`. Role and type filters reject unknown values instead of falling open.

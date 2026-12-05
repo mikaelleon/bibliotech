@@ -5,7 +5,7 @@ What is tested, how to run it, and what is not covered. Last run: 4 December 202
 | Suite | Where | Tests | Runs in CI |
 |---|---|---|---|
 | Web unit tests | `web/src/lib/` | 83 | No |
-| SQL security tests | `supabase/tests/` | 41 | No |
+| SQL security tests | `supabase/tests/` | 49 | No |
 | Importer unit tests | `scripts/import-books/lib.test.mjs` | 9 | No |
 | Lint | `web` and `android` | | Yes |
 | Production build | `web` | | Yes |
@@ -54,7 +54,13 @@ npm test
 - **Privilege boundaries**: a regular user and an anonymous caller cannot call any admin function. Users can edit their own display name, cannot make themselves admin, cannot edit someone else's profile or read other profiles, cannot read or write another user's favorites, cannot forge download rows or call service-only functions, and cannot read the token table. `admin_set_user_role` still works for an admin.
 - **Definer functions**: every `security definer` function in `public` sets an empty `search_path`, and none builds dynamic SQL with `EXECUTE`.
 
-This suite does not exercise quota arithmetic, `request_download`, the assistant reservation order, or chat limits. Those are checked by hand against the hosted project.
+`guest-downloads.test.mjs`:
+
+- **Visitor limit per device**: five new books are counted, the sixth is refused, and a book the device already has stays free at the limit. A second device has its own count. A malformed device id and a book without a file are refused. The limit is read from `quota_limits`.
+- **`guest_download_status`**: reports what a device has used, and zero for an unknown one.
+- **Closed to clients**: `anon` and `authenticated` can neither read `guest_downloads` nor call the functions.
+
+This suite does not exercise account quota arithmetic, `request_download`, the assistant reservation order, or chat limits. Those are checked by hand against the hosted project.
 
 ## Importer tests
 
@@ -73,6 +79,7 @@ Manual passes worth repeating before a release:
 | Flow | What to check |
 |---|---|
 | Sign up and verify | A new account shows limit 5. After the link, limit 10. A changed email clears verification |
+| Visitor download | On web and Android, "Continue as guest" then Download. The file lands on the device, the sign-up prompt shows, and the count reads 1 of 5. The 6th new book is refused. Reopening the app or reloading keeps the count. Android asks for a folder first and cancelling costs nothing |
 | Download | A new book uses one slot. A repeat asks first and uses none. The 6th new book on the Guest tier is refused with the reset date |
 | Admin refusal | A reader opening `/admin` sees the 403 panel. An administrator opening `/library` lands on `/admin`. In production `/dev/states` is 404 |
 | Offline | Reload `/browse` in airplane mode. Open a saved book. A progress write made offline is sent on the next open |

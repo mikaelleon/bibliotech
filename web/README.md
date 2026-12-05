@@ -37,6 +37,7 @@ node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistan
 | `src/app/login`, `register`, `forgot-password`, `reset-password`, `verify-email` | Account access pages |
 | `src/components/` | UI. `ui/` holds the Radix-based primitives. `ai-assistant.tsx` and `reader.tsx` are the two large client components |
 | `src/lib/session.ts`, `supabase/` | Per-request session, the three Supabase clients (browser, server cookie, secret key), and `requestUser()` for API routes |
+| `src/lib/device-id.ts`, `guest-downloads.ts` | Browser device id (localStorage plus `elib_device` cookie) and the server helpers that hash it and read a visitor's count |
 | `src/lib/actions.ts`, `admin-actions.ts` | Server actions for readers and for admins |
 | `src/lib/records.ts`, `collections.ts`, `progress.ts` | Shelf, collection, and progress reads and writes as the user |
 | `src/lib/catalog.ts`, `books.ts` | Catalog from `books` with a one-minute cache, and the static fallback list |
