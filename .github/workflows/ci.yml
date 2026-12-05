@@ -36,6 +36,45 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Unit tests
+        run: node --experimental-strip-types --test src/lib/featured.test.ts src/lib/assistant/assistant.test.ts src/lib/assistant/tools.test.ts src/lib/epub-sanitize.test.ts
+
+  sql:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: supabase/tests/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  importer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scripts/import-books
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/import-books/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the web image
+        run: docker build --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ vars.NEXT_PUBLIC_SUPABASE_URL }}" --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}" -t bibliotech-web web
 
   android:
     runs-on: ubuntu-latest

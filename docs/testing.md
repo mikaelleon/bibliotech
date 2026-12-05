@@ -4,14 +4,14 @@ What is tested, how to run it, and what is not covered. Last run: 4 December 202
 
 | Suite | Where | Tests | Runs in CI |
 |---|---|---|---|
-| Web unit tests | `web/src/lib/` | 83 | No |
-| SQL security tests | `supabase/tests/` | 49 | No |
-| Importer unit tests | `scripts/import-books/lib.test.mjs` | 9 | No |
+| Web unit tests | `web/src/lib/` | 83 | Yes |
+| SQL security tests | `supabase/tests/` | 49 | Yes |
+| Importer unit tests | `scripts/import-books/lib.test.mjs` | 9 | Yes |
 | Lint | `web` and `android` | | Yes |
 | Production build | `web` | | Yes |
 | Type check | `web` (part of `next build`) and `android` (`npx tsc --noEmit`) | | Web only |
 
-**CI does not run any test suite.** `.github/workflows/ci.yml` runs lint and the web build, and lint for Android. Adding the three test commands below to it is the cheapest way to raise the testing item on the project checklist.
+**CI runs all three suites.** `.github/workflows/ci.yml` runs the web unit tests in the `web` job, the SQL tests in `sql`, the importer tests in `importer`, plus lint, the web build, a Docker image build, and Android lint.
 
 ## Run everything
 

@@ -29,9 +29,9 @@ Status of the project brief. Reference for the interface: [z-library.sk](https:/
 | 10 | Administrator dashboard on the website | Done | `/admin`: dashboard, analytics, catalog, accounts, audit log |
 | 11 | Shared database and RESTful API integration | Done | Supabase Postgres and route handlers in `web/src/app/api/` ([API docs](docs/api.md)) |
 | 12a | Cybersecurity | Partial | Row security, server-only secret key, rate limits, hashed tokens, EPUB sanitizer, security headers (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy). No Content-Security-Policy yet. Rate limits are per process ([security](docs/security.md)) |
-| 12b | Testing | Partial | 141 automated tests: web (featured ranking, assistant, EPUB sanitizer), SQL security boundaries over every migration, and the importer. No Android, end-to-end auth, quota, or admin-flow tests. CI does not run them ([testing](docs/testing.md)) |
-| 12c | Cloud deployment (Wasmer) | Not done | No Wasmer configuration yet |
-| 12d | DevOps (CI/CD) | Partial | GitHub Actions runs lint and the web build on every push to `main` and every pull request, and lints Android. No tests in CI, no deploy step |
+| 12b | Testing | Partial | 141 automated tests: web (featured ranking, assistant, EPUB sanitizer), SQL security boundaries over every migration, and the importer. No Android, end-to-end auth, quota, or admin-flow tests. CI runs all three suites ([testing](docs/testing.md)) |
+| 12c | Cloud deployment (Wasmer) | Done | The web app and API are live at https://bibliotech.wasmer.app. The repo holds no Wasmer config; a `web/Dockerfile` builds the same app as a container |
+| 12d | DevOps (CI/CD) | Partial | GitHub Actions runs lint, the web build, all test suites (web, SQL, importer), a Docker image build, and Android lint on every push to `main` and every pull request. No deploy step |
 
 ## Repository layout
 
@@ -209,7 +209,7 @@ The apps still ship a small static catalog in `web/src/lib/books.ts` and `androi
 
 ## Tests
 
-Node 22 or newer. CI does not run these yet.
+Node 22 or newer. CI runs all of these.
 
 ```bash
 # Web: featured ranking, assistant and its tools, EPUB sanitizer (83 tests)

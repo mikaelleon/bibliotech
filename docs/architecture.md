@@ -153,9 +153,9 @@ Expo bundles every `EXPO_PUBLIC_` variable into the app, so `android/.env` holds
 
 ## Build, test, and deploy
 
-- **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. The `web` job runs `npm ci`, `npm run lint`, and `npm run build` on Node 22. The `android` job runs `npm ci` and `npm run lint`. **CI does not run any tests.** See [testing.md](testing.md).
+- **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. The `web` job runs `npm ci`, `npm run lint`, `npm run build`, and the web unit tests on Node 22. The `sql` job runs the SQL security tests, the `importer` job runs the importer tests, the `docker` job builds `web/Dockerfile`, and the `android` job runs `npm ci` and `npm run lint`. See [testing.md](testing.md).
 - **Android builds** go through EAS (`android/eas.json`, profile `preview`, an internal APK). `.easignore` leaves the web app, the docs, the importer, and the database out of the upload.
-- **Web hosting:** the project brief names Wasmer. There is no Wasmer configuration in the repository yet, so deployment is open. Two things to settle before relying on a host: the in-memory rate limits are per process, and server-sent events must stream without buffering (`X-Accel-Buffering: no` is set).
+- **Web hosting:** the site and API are live at https://bibliotech.wasmer.app, which the Android app reaches through `EXPO_PUBLIC_API_URL`. The repository holds no Wasmer configuration. `web/Dockerfile` is a multi-stage build (`output: "standalone"`, non-root user, health check) that runs the same app on any container host. Public Supabase values are build arguments; server secrets are read at run time and are never baked into the image. Two things to keep in mind on any host: the in-memory rate limits are per process, and server-sent events must stream without buffering (`X-Accel-Buffering: no` is set).
 - **Local development**: `.claude/launch.json` defines a `web` server (`npm --prefix web run dev` on port 3000).
 
 ## Known limits
